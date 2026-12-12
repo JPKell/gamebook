@@ -1,0 +1,14 @@
+<section class="appendix contents">
+  <h1>{{ title }}</h1>
+  {% if intro %}{{ intro }}{% endif %}
+  {% if not entries %}<p class="note">{{ empty or "Nothing to list yet." }}</p>{% endif %}
+  {% if entries %}
+  <ol class="toc">
+    {% for e in entries %}
+    {% set h = link(e.anchor) %}
+    <li class="toc-{{ e.kind }}">{% if h %}<a href="{{ h }}">{% endif %}<span class="toc-title">{{ e.title }}</span>{% if e.sections %} <span class="toc-n">({{ "section" if e.sections[0] == e.sections[1] else "sections" }} {{ e.sections[0] }}{% if e.sections[0] != e.sections[1] %}–{{ e.sections[1] }}{% endif %})</span>{% endif %}{% if h %}</a>{% endif %}</li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+  {% if outro %}{{ outro }}{% endif %}
+</section>

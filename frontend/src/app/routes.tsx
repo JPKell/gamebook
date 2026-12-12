@@ -14,6 +14,7 @@ import {
   ItemsIndex,
   ItemsPage,
   LayoutPage,
+  PagesPage,
   LibraryPage,
   LoreIndex,
   LorePage,
@@ -183,6 +184,14 @@ export const routes: RouteObject[] = [
         element: (
           <Page>
             <ExportPage />
+          </Page>
+        ),
+      },
+      {
+        path: 'export/:bookId/pages',
+        element: (
+          <Page>
+            <PagesPage />
           </Page>
         ),
       },

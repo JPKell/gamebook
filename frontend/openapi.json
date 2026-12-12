@@ -263,7 +263,8 @@
               "personae",
               "glossary",
               "maps",
-              "custom"
+              "custom",
+              "contents"
             ],
             "title": "Kind",
             "type": "string"
@@ -349,6 +350,12 @@
             "default": "levels",
             "enum": ["levels", "table"],
             "title": "Stat Mode",
+            "type": "string"
+          },
+          "style": {
+            "default": "full",
+            "enum": ["full", "list"],
+            "title": "Style",
             "type": "string"
           },
           "tier": {
@@ -1303,6 +1310,35 @@
         "title": "AssistItemOut",
         "type": "object"
       },
+      "AuthMeOut": {
+        "properties": {
+          "authenticated": {
+            "title": "Authenticated",
+            "type": "boolean"
+          },
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "sso_enabled": {
+            "title": "Sso Enabled",
+            "type": "boolean"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["sso_enabled", "configured", "authenticated"],
+        "title": "AuthMeOut",
+        "type": "object"
+      },
       "BatchDetail": {
         "properties": {
           "book_id": {
@@ -1883,6 +1919,79 @@
           "updated_at"
         ],
         "title": "BookOut",
+        "type": "object"
+      },
+      "BookPage": {
+        "description": "One front-matter page.",
+        "properties": {
+          "body": {
+            "default": "",
+            "maxLength": 50000,
+            "title": "Body",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "intro": {
+            "default": "",
+            "maxLength": 20000,
+            "title": "Intro",
+            "type": "string"
+          },
+          "kind": {
+            "enum": ["creation", "rules", "sheet", "contents", "text"],
+            "title": "Kind",
+            "type": "string"
+          },
+          "mode": {
+            "default": "generated",
+            "enum": ["generated", "custom"],
+            "title": "Mode",
+            "type": "string"
+          },
+          "outro": {
+            "default": "",
+            "maxLength": 20000,
+            "title": "Outro",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": ["id", "kind"],
+        "title": "BookPage",
+        "type": "object"
+      },
+      "BookPages": {
+        "properties": {
+          "begin": {
+            "default": "Now turn to section {n} and begin your adventure.",
+            "maxLength": 500,
+            "title": "Begin",
+            "type": "string"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/BookPage"
+            },
+            "maxItems": 40,
+            "title": "Pages",
+            "type": "array"
+          }
+        },
+        "title": "BookPages",
         "type": "object"
       },
       "BookSummary": {
@@ -3342,6 +3451,33 @@
         "title": "ConsistencyIn",
         "type": "object"
       },
+      "ContentsLayout": {
+        "description": "The table of contents.",
+        "properties": {
+          "acts": {
+            "default": true,
+            "title": "Acts",
+            "type": "boolean"
+          },
+          "leaders": {
+            "default": true,
+            "title": "Leaders",
+            "type": "boolean"
+          },
+          "page_numbers": {
+            "default": true,
+            "title": "Page Numbers",
+            "type": "boolean"
+          },
+          "section_ranges": {
+            "default": true,
+            "title": "Section Ranges",
+            "type": "boolean"
+          }
+        },
+        "title": "ContentsLayout",
+        "type": "object"
+      },
       "Context": {
         "description": "Standard authoring contexts. ``scope_for`` builds a Scope for each.",
         "enum": [
@@ -4617,6 +4753,17 @@
         "title": "GenerateIn",
         "type": "object"
       },
+      "GeneratedTextOut": {
+        "properties": {
+          "markdown": {
+            "title": "Markdown",
+            "type": "string"
+          }
+        },
+        "required": ["markdown"],
+        "title": "GeneratedTextOut",
+        "type": "object"
+      },
       "GiveItem": {
         "additionalProperties": false,
         "properties": {
@@ -5883,6 +6030,30 @@
         "title": "LinkFrom",
         "type": "object"
       },
+      "ListLayout": {
+        "description": "Name-and-description lists (characters, items, enemies).",
+        "properties": {
+          "columns": {
+            "default": 1,
+            "maximum": 2.0,
+            "minimum": 1.0,
+            "title": "Columns",
+            "type": "integer"
+          },
+          "name_above": {
+            "default": true,
+            "title": "Name Above",
+            "type": "boolean"
+          },
+          "rules": {
+            "default": false,
+            "title": "Rules",
+            "type": "boolean"
+          }
+        },
+        "title": "ListLayout",
+        "type": "object"
+      },
       "LlmCallDetail": {
         "properties": {
           "book_id": {
@@ -6209,6 +6380,23 @@
         },
         "required": ["kind", "provider_id", "model"],
         "title": "LlmPlayer",
+        "type": "object"
+      },
+      "LogoutOut": {
+        "properties": {
+          "logout_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logout Url"
+          }
+        },
+        "title": "LogoutOut",
         "type": "object"
       },
       "LootEntry": {
@@ -7691,6 +7879,21 @@
         "title": "OutlineOut",
         "type": "object"
       },
+      "PagePreviewOut": {
+        "properties": {
+          "document": {
+            "title": "Document",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": ["title", "document"],
+        "title": "PagePreviewOut",
+        "type": "object"
+      },
       "PageSetup": {
         "description": "A book's printed page in mm. Defaults: 6x9 in trade paperback, 1/8 in bleed.",
         "properties": {
@@ -7700,6 +7903,9 @@
             "minimum": 0.0,
             "title": "Bleed Mm",
             "type": "number"
+          },
+          "contents": {
+            "$ref": "#/components/schemas/ContentsLayout"
           },
           "footer": {
             "$ref": "#/components/schemas/RunningLine"
@@ -7716,6 +7922,9 @@
           },
           "imposition": {
             "$ref": "#/components/schemas/Imposition"
+          },
+          "lists": {
+            "$ref": "#/components/schemas/ListLayout"
           },
           "margin_bottom_mm": {
             "default": 22.0,
@@ -7772,6 +7981,10 @@
                 "hint",
                 "ending",
                 "caption",
+                "toc",
+                "toc_number",
+                "list_name",
+                "list_text",
                 "header",
                 "footer"
               ]
@@ -7809,6 +8022,9 @@
             "title": "Bleed Mm",
             "type": "number"
           },
+          "contents": {
+            "$ref": "#/components/schemas/ContentsLayout"
+          },
           "footer": {
             "$ref": "#/components/schemas/RunningLine"
           },
@@ -7824,6 +8040,9 @@
           },
           "imposition": {
             "$ref": "#/components/schemas/Imposition"
+          },
+          "lists": {
+            "$ref": "#/components/schemas/ListLayout"
           },
           "margin_bottom_mm": {
             "default": 22.0,
@@ -7887,6 +8106,10 @@
                 "hint",
                 "ending",
                 "caption",
+                "toc",
+                "toc_number",
+                "list_name",
+                "list_text",
                 "header",
                 "footer"
               ]
@@ -12739,6 +12962,53 @@
         "title": "TitlePage",
         "type": "object"
       },
+      "UserOut": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "has_models_scope": {
+            "default": false,
+            "title": "Has Models Scope",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_admin": {
+            "default": false,
+            "title": "Is Admin",
+            "type": "boolean"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": ["id", "username", "display_name"],
+        "title": "UserOut",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -14198,6 +14468,301 @@
         },
         "summary": "Reject Suggestion",
         "tags": ["assist"]
+      }
+    },
+    "/api/auth/callback": {
+      "get": {
+        "description": "Complete OIDC sign-in, provision the user (+ demo book for new users), set cookie.",
+        "operationId": "auth_callback",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "iss",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Iss"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error_description",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error Description"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Auth Callback",
+        "tags": ["auth"]
+      }
+    },
+    "/api/auth/login": {
+      "get": {
+        "description": "Begin the openWeightGym Authorization Code + PKCE sign-in flow.",
+        "operationId": "auth_login",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "next",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "/",
+              "title": "Next"
+            }
+          },
+          {
+            "in": "query",
+            "name": "prompt",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prompt"
+            }
+          },
+          {
+            "in": "query",
+            "name": "login_hint",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Login Hint"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Auth Login",
+        "tags": ["auth"]
+      }
+    },
+    "/api/auth/logout": {
+      "get": {
+        "description": "Browser-navigable logout: clears cookie and redirects to OIDC end-session.",
+        "operationId": "auth_logout_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Auth Logout Get",
+        "tags": ["auth"]
+      },
+      "post": {
+        "description": "Clear local session cookie, revoke tokens, and return the OIDC end-session URL.",
+        "operationId": "auth_logout_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Auth Logout Post",
+        "tags": ["auth"]
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "description": "Current authentication state (always returns 200 so the UI can bootstrap cleanly).",
+        "operationId": "auth_me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthMeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Auth Me",
+        "tags": ["auth"]
       }
     },
     "/api/batches/{batch_id}": {
@@ -16027,6 +16592,267 @@
         },
         "summary": "Save Page Setup",
         "tags": ["art"]
+      }
+    },
+    "/api/books/{book_id}/pages": {
+      "get": {
+        "description": "The front matter's pages, in order, with the author's text.",
+        "operationId": "get_book_pages",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "title": "Book Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookPages"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Book Pages",
+        "tags": ["print"]
+      },
+      "put": {
+        "operationId": "save_book_pages",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "title": "Book Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookPages"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookPages"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Save Book Pages",
+        "tags": ["print"]
+      }
+    },
+    "/api/books/{book_id}/pages/{page_id}/generated": {
+      "get": {
+        "description": "A generated page's text as Markdown, to replace it with an edited copy.",
+        "operationId": "generated_page_text",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "title": "Book Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "page_id",
+            "required": true,
+            "schema": {
+              "title": "Page Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tier",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tier"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneratedTextOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Generated Page Text",
+        "tags": ["print"]
+      }
+    },
+    "/api/books/{book_id}/pages/{page_id}/preview": {
+      "get": {
+        "description": "One page as the edition prints it (for a sandboxed iframe).",
+        "operationId": "preview_book_page",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "title": "Book Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "page_id",
+            "required": true,
+            "schema": {
+              "title": "Page Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tier",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tier"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagePreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Preview Book Page",
+        "tags": ["print"]
       }
     },
     "/api/books/{book_id}/play": {

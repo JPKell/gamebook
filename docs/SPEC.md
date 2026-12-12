@@ -1066,12 +1066,13 @@ print as before.
   - top, bottom, inner and outer margins, and bleed
   - a **gutter**: extra inner margin against the spine, counted in the text block (so
     it also changes art sizes)
-- **Text styles:** 20 roles, each with font, size, line height, bold, italic, small caps,
+- **Text styles:** 24 roles, each with font, size, line height, bold, italic, small caps,
   case, alignment, colour, letter spacing, space before and after, and indent.
   - **Roles:** body text, book title, subtitle, author line, series and edition, act
     headings, section numbers, matter headings, subheadings and text, page directions,
-    section references, combat, effects, tables, notes and hints, endings, captions, and
-    the running header and footer.
+    section references, combat, effects, tables, notes and hints, endings, captions,
+    contents entries and numbers, list names and descriptions, and the running header and
+    footer.
   - Styles store only the overrides. `DEFAULT_STYLES` holds the Phase 11 look, and the
     roles and their defaults come back with the page setup.
   - Font names and colours are validated, so they can't escape the stylesheet. The
@@ -1123,6 +1124,43 @@ print as before.
   - **Preview:** a live sample PDF (refreshed after saves, optionally as folded sheets)
     and a spread diagram of the margins, gutter and running heads.
   - The Export page asks whether to build folded sheets or reading-order pages.
+  - **Contents tab:** the contents' page numbers (print), dot leaders, act entries and
+    section ranges; the lists' columns, name placement and rules between entries
+    (`PageSetup.contents`, `PageSetup.lists`).
+- The sample PDF also shows the back matter, with each list cut to its first 6 entries.
+
+### 6.3b Book pages
+
+The front matter's text (`book.pages`, `core/matter.py`). After the title page come the
+book's pages in order, then the "turn to 1" page.
+- **Page kinds:**
+  - **Character creation** and **How to play:** generated from the edition's rules. The
+    author can add text before and after the generated text, or replace it with their
+    own (one text for every edition, which no longer follows the rules). "Start from the
+    generated text" fills the editor with the generated text as Markdown.
+  - **Adventure sheet:** generated; text before and after.
+  - **Contents:** see below; text before and after.
+  - **Text pages:** the author's own Markdown (an introduction, a prologue, credits).
+  - Each page has a title (empty: the kind's default) and can be left out. A book has at
+    most one page of each generated kind.
+- **The begin line:** the author's text with `{n}` where the start's number goes.
+- **Defaults:** a book that has never saved its pages gets character creation, how to
+  play and the adventure sheet, leaving out how to play or the sheet when the back
+  matter has its own (the Phase 11 behaviour).
+- **Contents** (a front page, or a `contents` appendix in the back matter): the
+  front-matter pages, then the acts with their section ranges (or one "The Adventure"
+  entry), then the back matter. It doesn't list itself. Entries link to their pages:
+  `target-counter()` page numbers with leaders in print, links across files in EPUB.
+- **Lists:** the bestiary, items and dramatis personae appendices take `style: "list"`,
+  printing each name with its description (items and characters also show their
+  category or role) as a `<dl class="entry-list">`. Created as lists, they're titled
+  Enemies, Items and Characters.
+- Pages travel in `book.yaml` (`pages`) and are part of undo.
+- **API:** `GET/PUT /books/{id}/pages`, `GET /books/{id}/pages/{page}/preview?tier`,
+  `GET /books/{id}/pages/{page}/generated?tier` (Markdown).
+- **UI:** Export → **Book pages** (`/export/{book}/pages`): the front matter in order
+  (add, reorder, include), an editor with a live preview, the begin line, and the back
+  matter with one button to add a contents page and the three lists.
 
 ---
 

@@ -4,7 +4,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, status
 
-from gamebook.api.deps import DatabaseDep, SessionDep
+from gamebook.api.deps import AdminDep, DatabaseDep, SessionDep
 from gamebook.db.models import Book
 from gamebook.schemas.common import In, Out, Title
 from gamebook.services import checkpoints, history
@@ -65,21 +65,25 @@ class CheckpointOut(Out):
 
 
 @router.get("/checkpoints", response_model=list[CheckpointOut])
-def list_checkpoints(db: DatabaseDep) -> list[checkpoints.Checkpoint]:
+def list_checkpoints(db: DatabaseDep, _admin: AdminDep) -> list[checkpoints.Checkpoint]:
     return checkpoints.list_all(db)
 
 
 @router.post("/checkpoints", response_model=CheckpointOut, status_code=status.HTTP_201_CREATED)
-def create_checkpoint(data: CheckpointIn, db: DatabaseDep) -> checkpoints.Checkpoint:
+def create_checkpoint(
+    data: CheckpointIn, db: DatabaseDep, _admin: AdminDep
+) -> checkpoints.Checkpoint:
     return checkpoints.create(db, data.name)
 
 
 @router.post("/checkpoints/{checkpoint_id}/restore", response_model=CheckpointOut)
-def restore_checkpoint(checkpoint_id: str, db: DatabaseDep) -> checkpoints.Checkpoint:
+def restore_checkpoint(
+    checkpoint_id: str, db: DatabaseDep, _admin: AdminDep
+) -> checkpoints.Checkpoint:
     """Restore the whole database. Returns the safety checkpoint taken first."""
     return checkpoints.restore(db, checkpoint_id)
 
 
 @router.delete("/checkpoints/{checkpoint_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_checkpoint(checkpoint_id: str, db: DatabaseDep) -> None:
+def delete_checkpoint(checkpoint_id: str, db: DatabaseDep, _admin: AdminDep) -> None:
     checkpoints.delete(db, checkpoint_id)

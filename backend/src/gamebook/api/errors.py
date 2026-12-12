@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from gamebook.db.repository import NotFoundError
 from gamebook.services.errors import ServiceError
+from gamebook.services.oidc import OidcError
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +43,10 @@ def install_error_handlers(app: FastAPI) -> None:
     async def service_error(_: Request, exc: ServiceError) -> JSONResponse:
         extra = {"details": exc.details} if exc.details else {}
         return _error(exc.status, exc.message, exc.code, **extra)
+
+    @app.exception_handler(OidcError)
+    async def oidc_error(_: Request, exc: OidcError) -> JSONResponse:
+        return _error(exc.status, str(exc), exc.code)
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:

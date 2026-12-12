@@ -15,8 +15,12 @@ if TYPE_CHECKING:
 
 class Series(IdMixin, TimestampMixin, Base):
     __tablename__ = "series"
+    __table_args__ = (UniqueConstraint("owner_id", "key"),)
 
-    key: Mapped[str] = mapped_column(String(64), unique=True)
+    owner_id: Mapped[str | None] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True, default=None
+    )
+    key: Mapped[str] = mapped_column(String(64))
     title: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="")
     #: Style guide for prose (pov, tense, word range, voice, notes).

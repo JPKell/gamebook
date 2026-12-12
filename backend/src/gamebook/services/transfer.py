@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from gamebook.db.models import Series
 from gamebook.export import tree
 from gamebook.services.assets import Store, import_blob
+from gamebook.services.auth_context import current_user_id
 from gamebook.services.common import require
 from gamebook.services.errors import ConflictError, InvalidError
 
@@ -49,11 +50,24 @@ def _writer(store: Store) -> tree.BlobWriter:
 
 
 def _import(
-    session: Session, store: Store, files: dict[str, str], blobs: dict[str, bytes], replace: bool
+    session: Session,
+    store: Store,
+    files: dict[str, str],
+    blobs: dict[str, bytes],
+    replace: bool,
+    *,
+    owner_id: str | None = None,
+    rekey: bool = False,
 ) -> Series:
     try:
         return tree.import_series(
-            session, files, replace=replace, blobs=blobs, write_blob=_writer(store)
+            session,
+            files,
+            replace=replace,
+            blobs=blobs,
+            write_blob=_writer(store),
+            owner_id=owner_id,
+            rekey=rekey,
         )
     except tree.TreeError as exc:
         if "already exists" in str(exc) or "already uses" in str(exc):
@@ -61,18 +75,36 @@ def _import(
         raise InvalidError(str(exc)) from exc
 
 
-def import_zip(session: Session, store: Store, data: bytes, *, replace: bool = False) -> Series:
+def import_zip(
+    session: Session,
+    store: Store,
+    data: bytes,
+    *,
+    replace: bool = False,
+    owner_id: str | None = None,
+    rekey: bool = False,
+) -> Series:
     try:
         files, blobs = tree.from_zip_all(data)
     except Exception as exc:
         raise InvalidError(f"Not a valid export zip: {exc}") from exc
-    return _import(session, store, files, blobs, replace)
+    resolved_owner = owner_id if owner_id is not None else current_user_id()
+    return _import(session, store, files, blobs, replace, owner_id=resolved_owner, rekey=rekey)
 
 
-def import_from_dir(session: Session, store: Store, root: Path, *, replace: bool = False) -> Series:
+def import_from_dir(
+    session: Session,
+    store: Store,
+    root: Path,
+    *,
+    replace: bool = False,
+    owner_id: str | None = None,
+    rekey: bool = False,
+) -> Series:
     try:
         files = tree.read_tree(root)
         blobs = tree.read_blobs(root)
     except tree.TreeError as exc:
         raise InvalidError(str(exc)) from exc
-    return _import(session, store, files, blobs, replace)
+    resolved_owner = owner_id if owner_id is not None else current_user_id()
+    return _import(session, store, files, blobs, replace, owner_id=resolved_owner, rekey=rekey)

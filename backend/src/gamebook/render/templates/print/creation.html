@@ -1,5 +1,5 @@
 <section class="appendix creation">
-  <h1>Your Character</h1>
+  <h1>{{ title }}</h1>
   {% if stats %}
   <p>Before you set out, work out your character's attributes and note them on your Adventure Sheet:</p>
   <ul>{% for s in stats %}<li><strong>{{ s.label }}</strong>: {{ s.initial }}{% if s.has_max %}. This is also your maximum {{ s.label }}{% endif %}.</li>{% endfor %}</ul>

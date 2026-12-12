@@ -94,3 +94,14 @@ class FontsOut(Out):
     system: list[str]
     uploaded: list[FontOut]
     generic: list[str]
+
+
+class PagePreviewOut(Out):
+    title: str
+    #: A standalone page (styles inlined) for an iframe preview.
+    document: str
+
+
+class GeneratedTextOut(Out):
+    #: The generated page's text as Markdown, to start a replacement from.
+    markdown: str

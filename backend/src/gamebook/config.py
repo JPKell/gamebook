@@ -80,6 +80,56 @@ class Settings(BaseSettings):
         "the folder next to frontend_dist, else the repository's.",
     )
 
+    # ── OpenID Connect SSO (openWeightGym) ───────────────────────────────
+    oidc_issuer: str | None = Field(
+        default=None,
+        description="OIDC issuer URL (e.g. https://auth.jpk.sh). Setting this enables SSO.",
+    )
+    oidc_client_id: str | None = Field(default=None, description="OIDC client ID (owg_...).")
+    oidc_client_secret: str | None = Field(
+        default=None, description="OIDC client secret (owgs_...)."
+    )
+    oidc_redirect_uri: str = Field(
+        default="https://gamebook.jpk.sh/api/auth/callback",
+        description="Registered OIDC redirect URI.",
+    )
+    oidc_post_logout_redirect_uri: str = Field(
+        default="https://gamebook.jpk.sh/",
+        description="Registered post-logout redirect URI.",
+    )
+    oidc_scopes: str = Field(
+        default="openid profile email groups owg-models",
+        description="Space-separated OIDC scopes to request.",
+    )
+    oidc_allowed_groups: list[str] = Field(
+        default_factory=list,
+        description="If non-empty, only users belonging to at least one listed group may sign in.",
+    )
+    oidc_admin_groups: list[str] = Field(
+        default_factory=lambda: ["admin", "admins"],
+        description="OIDC groups granted admin permissions.",
+    )
+    legacy_owner_username: str = Field(
+        default="jpk",
+        description="Username linked to pre-existing single-user data.",
+    )
+    owg_models_url: str = Field(
+        default="http://10.77.10.42:8442/v1",
+        description="openWeightGym model API base URL for owg-models access tokens.",
+    )
+    session_cookie_name: str = Field(default="gamebook_session")
+    session_cookie_secure: bool = Field(default=True)
+    session_max_age_days: int = Field(default=14, ge=1)
+
+    @property
+    def sso_enabled(self) -> bool:
+        return bool(self.oidc_issuer and self.oidc_issuer.strip())
+
+    @property
+    def sso_configured(self) -> bool:
+        cid = (self.oidc_client_id or "").strip()
+        return self.sso_enabled and bool(cid) and not cid.startswith("CHANGE_ME")
+
     def web_player_dist(self) -> Path:
         if self.player_dist is not None:
             return self.player_dist

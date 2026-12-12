@@ -1,0 +1,13 @@
+<section class="appendix list {{ kind }}">
+  <h1>{{ title }}</h1>
+  {% if codex and total is defined %}<p class="note">{{ entries|length }} of {{ total }} {{ "creatures met" if kind == "bestiary" else "items found" }}</p>{% endif %}
+  {% if not entries %}<p class="note">{{ "Nothing met yet." if codex else "Nothing to list." }}</p>{% endif %}
+  {% if entries %}
+  <dl class="entry-list">
+    {% for e in entries %}
+    <dt>{{ e.name }}</dt>
+    <dd>{% if e.tag %}<span class="tag">{{ e.tag }}</span> {% endif %}{{ e.description }}</dd>
+    {% endfor %}
+  </dl>
+  {% endif %}
+</section>

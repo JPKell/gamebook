@@ -19,6 +19,7 @@ dependencies = [
     "weasyprint>=63",
     "pypdf>=5",
     "fonttools>=4.50",
+    "pyjwt[crypto]>=2.9",
 ]
 
 [dependency-groups]

@@ -24,6 +24,7 @@ from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from gamebook.core import matter
 from gamebook.core.art import DigitalLayout, PageSetup, PrintLayout, print_size
 from gamebook.core.gbx.scope import RefKind
 from gamebook.core.model import BookSnapshot
@@ -33,10 +34,11 @@ from gamebook.core.printbook.verify import VerifyReport, verify
 from gamebook.core.rules.schema import StartingItem, StatBonus, effective_tier
 from gamebook.db.models import Appendix, ArtPlacement, Asset, Book, Job, Series
 from gamebook.jobs import JobContext
+from gamebook.render import appendix as md_render
 from gamebook.render import print as render
 from gamebook.render.appendix import _env
 from gamebook.schemas.art import AppendixOptions
-from gamebook.services import appendix, art, imposition, play, snapshot
+from gamebook.services import appendix, art, imposition, pages, play, snapshot
 from gamebook.services.assets import Store
 from gamebook.services.common import require
 from gamebook.services.errors import InvalidError
@@ -91,6 +93,11 @@ def _tier(snap: BookSnapshot, tier: str | None) -> str:
     if tier not in keys:
         raise InvalidError(f"Unknown tier {tier!r}", field="tier")
     return tier
+
+
+def tier_key(snap: BookSnapshot, tier: str | None) -> str:
+    """The edition's tier: the one asked for, or the highest."""
+    return _tier(snap, tier)
 
 
 def compile_book(session: Session, book_id: str, tier: str | None) -> Compiled:
@@ -186,11 +193,14 @@ class Parts:
     tier_label: str
     setup: PageSetup
     parts: list[dict[str, Any]] = field(default_factory=list)
+    #: The table of contents' entries: {kind, title, anchor, sections}.
+    contents: list[dict[str, Any]] = field(default_factory=list)
 
 
-def _creation(c: Compiled) -> Markup:
-    assert c.snap.rules is not None
-    t = effective_tier(c.snap.rules, c.printed.tier)
+def _creation(snap: BookSnapshot, tier: str, title: str) -> Markup:
+    assert snap.rules is not None
+    rules = snap.rules
+    t = effective_tier(rules, tier)
     names = {
         RefKind.STAT: {k: s.label for k, s in t.stats.items()},
         RefKind.SKILL: {k: s.label for k, s in t.skills.items()},
@@ -206,14 +216,14 @@ def _creation(c: Compiled) -> Markup:
             return gbx.number_to_english(
                 gbx.parse(src),
                 namer,
-                tiers=c.snap.rules.tier_keys(),  # type: ignore[union-attr]
+                tiers=rules.tier_keys(),
                 phrases=phrases,
             )
         except Exception:
             return src
 
-    item_names = {i.key: i.name for i in c.snap.items}
-    slots = {i.key: i.slot for i in c.snap.items}
+    item_names = {i.key: i.name for i in snap.items}
+    slots = {i.key: i.slot for i in snap.items}
 
     def gear(entries: Sequence[StartingItem]) -> list[str]:
         return [
@@ -271,6 +281,7 @@ def _creation(c: Compiled) -> Markup:
         _env()
         .get_template("print/creation.html")
         .render(
+            title=title,
             stats=stats,
             classes=classes,
             skills=[s.label for s in t.skills.values()],
@@ -289,8 +300,12 @@ def build_parts(
     *,
     media: str,
     asset_url: Callable[[Asset], str],
+    limit: int | None = None,
 ) -> Parts:
-    """Front matter, sections (with their art and act openers) and back matter, in order."""
+    """Front matter, sections (with their art and act openers) and back matter, in order.
+
+    ``limit``: at most this many entries per generated list (a layout sample).
+    """
     book, snap, printed = c.book, c.snap, c.printed
     series = require(session, Series, book.series_id)
     out = Parts(book.title, series.title, printed.tier_label, art.page_setup(book))
@@ -326,32 +341,39 @@ def build_parts(
         )
         if a.enabled
     ]
-    kinds = {a.kind for a in enabled}
+    resolve = appendix.resolver(session, book)
 
     def fragment(kind: str, title: str, opts: AppendixOptions) -> Markup:
         opts = opts.model_copy(update={"tier": printed.tier})  # the edition's tier, always
         return Markup(
-            appendix.render_kind(session, book, kind, title, opts, snap=snap, asset_url=url_for_id)
+            appendix.render_kind(
+                session, book, kind, title, opts, snap=snap, asset_url=url_for_id, limit=limit
+            )
         )
 
-    out.parts.append({"kind": "html", "cls": "creation", "html": _creation(c)})
-    if "rules" not in kinds:
+    book_pages = pages.book_pages(session, book)
+    for page in book_pages.pages:
+        if not page.enabled:
+            continue
+        anchor = f"page-{page.id}"
+        if page.kind == "contents":
+            out.parts.append(
+                {
+                    "kind": "contents",
+                    "anchor": anchor,
+                    "title": page.heading,
+                    "intro": render_md(page.intro, resolve),
+                    "outro": render_md(page.outro, resolve),
+                    "entries": [],
+                }
+            )
+            continue
+        html = page_html(session, book, snap, printed.tier, page, url_for_id, resolve, limit=limit)
         out.parts.append(
-            {
-                "kind": "html",
-                "cls": "rules",
-                "html": fragment("rules", "How to Play", AppendixOptions()),
-            }
+            {"kind": "html", "cls": page.kind, "html": html, "anchor": anchor, "toc": page.heading}
         )
-    if "sheet" not in kinds:
-        out.parts.append(
-            {
-                "kind": "html",
-                "cls": "sheet",
-                "html": fragment("sheet", "Adventure Sheet", AppendixOptions()),
-            }
-        )
-    out.parts.append({"kind": "begin", "n": printed.start or 1})
+    before, after = matter.begin_parts(book_pages.begin)
+    out.parts.append({"kind": "begin", "n": printed.start or 1, "before": before, "after": after})
 
     # Sections, with act openers before each act's first section
     acts = {a.id: a for a in snap.acts}
@@ -361,7 +383,9 @@ def build_parts(
     for v in by_role("illustration"):
         node_art.setdefault(v["node_id"], []).append(v)
     current_act = None
+    ranges: dict[str, list[int]] = {}
     for s in printed.sections:
+        ranges.setdefault(s.act_id or "", []).append(s.number)
         if s.act_id != current_act and len(acts) > 1:
             current_act = s.act_id
             opener = openers.get(s.act_id)
@@ -377,9 +401,28 @@ def build_parts(
 
     # Back matter
     for a in enabled:
+        anchor = f"appendix-{a.id}"
+        if a.kind == "contents":
+            out.parts.append(
+                {
+                    "kind": "contents",
+                    "anchor": anchor,
+                    "title": a.title,
+                    "entries": [],
+                    "back": True,
+                }
+            )
+            continue
         opts = AppendixOptions.model_validate(a.options or {})
         out.parts.append(
-            {"kind": "html", "cls": f"appendix-{a.kind}", "html": fragment(a.kind, a.title, opts)}
+            {
+                "kind": "html",
+                "cls": f"appendix-{a.kind}",
+                "html": fragment(a.kind, a.title, opts),
+                "anchor": anchor,
+                "toc": a.title,
+                "back": True,
+            }
         )
     for v in by_role("cover_back"):
         out.parts.append(
@@ -389,7 +432,116 @@ def build_parts(
                 "art": {**v, "page_side": "verso", "anchor": f"art-{v['id']}"},
             }
         )
+    out.contents = _contents(out, snap, ranges)
+    for p in out.parts:
+        if p["kind"] == "contents":
+            p["entries"] = out.contents
     return out
+
+
+def contents_entries(session: Session, book_id: str, tier: str | None) -> list[dict[str, Any]]:
+    """The edition's table of contents (for previews outside the book)."""
+    c = compile_book(session, book_id, tier)
+    return build_parts(session, c, media="print", asset_url=lambda a: "").contents
+
+
+def _contents(out: Parts, snap: BookSnapshot, ranges: dict[str, list[int]]) -> list[dict[str, Any]]:
+    """The contents: front-matter pages, the acts (or all the sections), back matter."""
+    opts = out.setup.contents
+
+    def span(numbers: list[int]) -> tuple[int, int] | None:
+        return (min(numbers), max(numbers)) if numbers and opts.section_ranges else None
+
+    listed = [p for p in out.parts if p.get("toc")]
+    entries = [
+        {"kind": "page", "title": p["toc"], "anchor": p["anchor"]}
+        for p in listed
+        if not p.get("back")
+    ]
+    acts = [p for p in out.parts if p["kind"] == "act"]
+    by_index = {i: a.id for i, a in enumerate(sorted(snap.acts, key=lambda a: a.position))}
+    if acts and opts.acts:
+        entries += [
+            {
+                "kind": "act",
+                "title": a["title"],
+                "anchor": f"act-{a['index']}",
+                "sections": span(ranges.get(by_index.get(a["index"], ""), [])),
+            }
+            for a in acts
+        ]
+    else:
+        numbers = [n for ns in ranges.values() for n in ns]
+        if numbers:
+            entries.append(
+                {
+                    "kind": "act",
+                    "title": "The Adventure",
+                    "anchor": "begin",
+                    "sections": span(numbers),
+                }
+            )
+    entries += [
+        {"kind": "page", "title": p["toc"], "anchor": p["anchor"]} for p in listed if p.get("back")
+    ]
+    return entries
+
+
+def render_md(source: str, resolve: Callable[[str | None, str], str | None]) -> Markup:
+    return md_render.markdown(source, resolve) if source.strip() else Markup("")
+
+
+def _framed(html: str, intro: Markup, outro: Markup) -> Markup:
+    """Author text around a generated page: after its title, before its end."""
+    if intro:
+        head, sep, rest = html.partition("</h1>")
+        html = head + sep + str(intro) + rest if sep else str(intro) + html
+    if outro:
+        body, sep, tail = html.rpartition("</section>")
+        html = body + str(outro) + sep + tail if sep else html + str(outro)
+    return Markup(html)
+
+
+def page_html(
+    session: Session,
+    book: Book,
+    snap: BookSnapshot,
+    tier: str,
+    page: matter.BookPage,
+    asset_url: Callable[[str], str],
+    resolve: Callable[[str | None, str], str | None],
+    *,
+    generated_only: bool = False,
+    limit: int | None = None,
+) -> Markup:
+    """One front-matter page (not contents) as an HTML fragment.
+
+    ``generated_only``: the generated text, ignoring the author's (for "edit the text").
+    """
+    if page.custom and not generated_only:
+        body = md_render.markdown(page.body, resolve)
+        return Markup(
+            md_render.fragment("custom", page.heading, {"body": body}).replace(
+                'class="appendix custom"', f'class="appendix custom {page.kind}"', 1
+            )
+        )
+    if page.kind == "creation":
+        html: str = _creation(snap, tier, page.heading)
+    else:
+        opts = AppendixOptions(tier=tier)
+        html = appendix.render_kind(
+            session,
+            book,
+            page.kind,
+            page.heading,
+            opts,
+            snap=snap,
+            asset_url=asset_url,
+            limit=limit,
+        )
+    if generated_only:
+        return Markup(html)
+    return _framed(html, render_md(page.intro, resolve), render_md(page.outro, resolve))
 
 
 def _section_view(s: pc.Section, node_art: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
@@ -474,6 +626,8 @@ class PdfOut:
 
 #: Sections in a sample PDF (plus the first fight, if it comes later).
 SAMPLE_SECTIONS = 10
+#: Entries per list in a sample PDF's back matter.
+SAMPLE_ENTRIES = 6
 
 
 def pdf(
@@ -500,15 +654,23 @@ def pdf(
     def file_url(a: Asset) -> str:
         return store.path(a.sha256, a.ext).resolve().as_uri()
 
-    parts = build_parts(session, c, media="print", asset_url=file_url)
+    parts = build_parts(
+        session, c, media="print", asset_url=file_url, limit=SAMPLE_ENTRIES if sample else None
+    )
     shown: set[int] | None = None
+    anchors: set[str] | None = None
     if sample:
         parts.parts = _sample(parts.parts)
         shown = {p["section"]["number"] for p in parts.parts if p["kind"] == "section"}
+        anchors = {p["anchor"] for p in parts.parts if p.get("anchor")} | {"begin"}
+        anchors |= {f"act-{p['index']}" for p in parts.parts if p["kind"] == "act"}
 
     def href(n: int) -> str:
         # A sample leaves most sections out: no links to those.
         return "" if shown is not None and n not in shown else f"#s{n}"
+
+    def link(anchor: str) -> str:
+        return "" if anchors is not None and anchor not in anchors else f"#{anchor}"
 
     setup = parts.setup
     folding = imposed and setup.imposition.fold
@@ -530,6 +692,7 @@ def pdf(
         marks=not folding,
         font_faces=faces,
         href=href,
+        link=link,
     )
 
     class StoreOnly(URLFetcher):  # type: ignore[misc]
@@ -553,7 +716,8 @@ def pdf(
 
 
 def _sample(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Front matter, the first sections (with their act headings) and the first fight."""
+    """Front matter, the first sections (with their act headings), the first fight and
+    the back matter (its lists already cut short)."""
     out: list[dict[str, Any]] = []
     sections = 0
     for p in parts:
@@ -562,10 +726,8 @@ def _sample(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 continue
             sections += 1
         elif (
-            # Act headings past the cut-off, back matter and the back cover.
-            (p["kind"] == "act" and sections >= SAMPLE_SECTIONS)
-            or (sections and p["kind"] == "html")
-            or p.get("back_cover")
+            # Act headings past the cut-off and the back cover.
+            (p["kind"] == "act" and sections >= SAMPLE_SECTIONS) or p.get("back_cover")
         ):
             continue
         out.append(p)
@@ -587,7 +749,9 @@ def _sample(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:
         for b in p["section"]["blocks"]
     )
     if fight and not has_fight:
-        out.append(fight)
+        # After the sections, before the back matter.
+        at = next((i for i, p in enumerate(out) if p.get("back")), len(out))
+        out.insert(at, fight)
     return out
 
 
@@ -692,6 +856,17 @@ def epub(session: Session, store: Store, book_id: str, tier: str | None) -> byte
     def href(n: int) -> str:
         return f"{file_of.get(n, 'front.xhtml')}#s{n}"
 
+    file_of_anchor = {"begin": "front.xhtml"}
+    for name, chunk in docs:
+        for p in chunk:
+            if p.get("anchor"):
+                file_of_anchor[p["anchor"]] = name
+            elif p["kind"] == "act":
+                file_of_anchor[f"act-{p['index']}"] = name
+
+    def link(anchor: str) -> str:
+        return f"{file_of_anchor[anchor]}#{anchor}" if anchor in file_of_anchor else ""
+
     xhtml = {
         name: _to_xhtml(
             render.document(
@@ -702,17 +877,23 @@ def epub(session: Session, store: Store, book_id: str, tier: str | None) -> byte
                 mode="epub",
                 setup=parts.setup,
                 href=href,
+                link=link,
                 css_href="style.css",
             )
         )
         for name, chunk in docs
     }
     nav_items = [("front.xhtml", "Start")]
+    nav_items += [(f"front.xhtml#{p['anchor']}", p["toc"]) for p in front if p.get("toc")]
     for name, chunk in docs[1:]:
         acts = [p for p in chunk if p["kind"] == "act"]
         nums = [p["section"]["number"] for p in chunk if p["kind"] == "section"]
         if name == "back.xhtml":
-            nav_items.append((name, "Appendices"))
+            nav_items += [
+                (f"{name}#{p['anchor']}", p.get("toc") or p.get("title") or "Appendix")
+                for p in chunk
+                if p.get("anchor")
+            ] or [(name, "Appendices")]
         elif acts:
             nav_items += [(f"{name}#act-{a['index']}", a["title"]) for a in acts]
         elif nums:
@@ -895,7 +1076,10 @@ def start_export(session: Session, book_id: str, tier: str | None, fmt: str) -> 
     book = require(session, Book, book_id)
     snap = snapshot.book_snapshot(session, book_id)
     t = _tier(snap, tier)
+    from gamebook.services.auth_context import current_user_id
+
     job = Job(
+        owner_id=current_user_id(),
         kind=f"print_{fmt}",
         label=f"{'Web player' if fmt == 'web' else fmt.upper()}: {book.title}"
         + ("" if fmt == "web" else f" ({t})"),

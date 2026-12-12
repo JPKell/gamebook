@@ -66,6 +66,7 @@ from gamebook.db.models import (
     StoryBeat,
     TextVariant,
 )
+from gamebook.ids import new_id
 
 FORMAT = "gamebook-tree"
 VERSION = 1
@@ -497,6 +498,7 @@ def _book_files(
                 "synopsis": b.synopsis,
                 "style_overrides": b.style_overrides,
                 "print_setup": dict(sorted((b.print_setup or {}).items())),
+                "pages": b.pages or None,
                 # Print numbering travels with the book (not with undo: see restore_book).
                 "print_seed": b.print_seed if include_prose and b.print_seed != 1 else None,
                 "print_numbers": dict(sorted((b.print_numbers or {}).items()))
@@ -619,6 +621,7 @@ def restore_book(session: Session, book_id: str, files: Mapping[str, str]) -> No
     book.synopsis = meta.get("synopsis", "")
     book.style_overrides = meta.get("style_overrides", {})
     book.print_setup = meta.get("print_setup", {})
+    book.pages = meta.get("pages") or {}
     _import_book(session, book, files, keys)
     session.flush()
     ctx = refs.RefContext(session, book.series_id)
@@ -872,6 +875,27 @@ def from_zip_all(data: bytes) -> tuple[dict[str, str], dict[str, bytes]]:
 BlobWriter = Callable[[str, str, bytes | None], tuple[str, int, int] | None]
 
 
+_UUID_RE = re.compile(
+    r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b",
+    re.IGNORECASE,
+)
+
+
+def rekey_files(files: Mapping[str, str]) -> dict[str, str]:
+    """Replace every UUID across an exported tree with fresh unique IDs, preserving links."""
+    mapping: dict[str, str] = {}
+
+    def _sub(match: re.Match[str]) -> str:
+        old = match.group(0).lower()
+        new = mapping.get(old)
+        if new is None:
+            new = new_id()
+            mapping[old] = new
+        return new
+
+    return {rel: _UUID_RE.sub(_sub, content) for rel, content in files.items()}
+
+
 def import_series(
     session: Session,
     files: Mapping[str, str],
@@ -879,10 +903,20 @@ def import_series(
     replace: bool = False,
     blobs: Mapping[str, bytes] | None = None,
     write_blob: BlobWriter | None = None,
+    owner_id: str | None = None,
+    rekey: bool = False,
 ) -> Series:
     """Create a series from an export (see ``_import_series``); malformed files raise TreeError."""
     try:
-        return _import_series(session, files, replace=replace, blobs=blobs, write_blob=write_blob)
+        effective = rekey_files(files) if rekey else files
+        return _import_series(
+            session,
+            effective,
+            replace=replace,
+            blobs=blobs,
+            write_blob=write_blob,
+            owner_id=owner_id,
+        )
     except (KeyError, TypeError, AttributeError, ValueError) as exc:
         if isinstance(exc, TreeError):
             raise
@@ -896,6 +930,7 @@ def _import_series(
     replace: bool = False,
     blobs: Mapping[str, bytes] | None = None,
     write_blob: BlobWriter | None = None,
+    owner_id: str | None = None,
 ) -> Series:
     """Create a series from an export. With ``replace``, an existing series with
     the same id is deleted first. The RefIndex is rebuilt afterwards."""
@@ -911,17 +946,27 @@ def _import_series(
 
     existing = session.get(Series, meta["id"])
     if existing is not None:
-        if not replace:
-            raise TreeError(f"Series {meta['key']!r} already exists (use replace)")
-        from gamebook.services.series import delete_series
+        if existing.owner_id != owner_id:
+            # Another user owns this exact UUID (e.g. importing a shared export zip):
+            # transparently assign fresh IDs for the importing user.
+            files = rekey_files(files)
+            meta = _load_yaml(files["series.yaml"], "series.yaml")
+            existing = None
+        else:
+            if not replace:
+                raise TreeError(f"Series {meta['key']!r} already exists (use replace)")
+            from gamebook.services.series import delete_series
 
-        delete_series(session, existing.id)
-    clash = session.scalar(select(Series).where(Series.key == meta["key"]))
+            delete_series(session, existing.id)
+    clash = session.scalar(
+        select(Series).where(Series.owner_id == owner_id, Series.key == meta["key"])
+    )
     if clash is not None:
         raise TreeError(f"Another series already uses the key {meta['key']!r}")
 
     series = Series(
         id=meta["id"],
+        owner_id=owner_id,
         key=_k(meta),
         title=meta["title"],
         description=meta.get("description", ""),
@@ -968,6 +1013,7 @@ def _import_series(
             synopsis=data.get("synopsis", ""),
             style_overrides=data.get("style_overrides", {}),
             print_setup=data.get("print_setup", {}),
+            pages=data.get("pages") or {},
             print_seed=int(data.get("print_seed", 1)),
             print_numbers={str(k): int(v) for k, v in (data.get("print_numbers") or {}).items()},
         )

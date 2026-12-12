@@ -28,6 +28,7 @@ from gamebook.db.models.node import (
 from gamebook.db.models.playtest import Job, PlaytestBatch, PlaytestRun
 from gamebook.db.models.refs import RefIndex
 from gamebook.db.models.series import RuleSystem, Series
+from gamebook.db.models.user import OidcAuthState, User, UserSession
 
 __all__ = [
     "Act",
@@ -54,6 +55,7 @@ __all__ = [
     "Node",
     "NodeCharacter",
     "NodeItem",
+    "OidcAuthState",
     "PipelineRun",
     "PlaytestBatch",
     "PlaytestRun",
@@ -66,4 +68,6 @@ __all__ = [
     "ShopItem",
     "StoryBeat",
     "TextVariant",
+    "User",
+    "UserSession",
 ]

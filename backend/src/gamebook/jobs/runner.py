@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import threading
 import time
@@ -96,7 +97,8 @@ class JobRunner:
         with self._lock:
             self._active.add(job_id)
         pool = self._llm_pool if lane == "llm" else self._pool
-        pool.submit(self._run, job_id, fn, on_finish)
+        ctx = contextvars.copy_context()
+        pool.submit(ctx.run, self._run, job_id, fn, on_finish)
 
     def cancel(self, job_id: str) -> None:
         with self._lock:

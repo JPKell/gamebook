@@ -38,6 +38,10 @@ TextRole = Literal[
     "hint",
     "ending",
     "caption",
+    "toc",
+    "toc_number",
+    "list_name",
+    "list_text",
     "header",
     "footer",
 ]
@@ -62,6 +66,10 @@ ROLES: dict[TextRole, tuple[str, str]] = {
     "hint": ("Notes and hints", "Small print: tick-box notes, hints"),
     "ending": ("Endings", "The end of a path"),
     "caption": ("Captions", "Under artwork"),
+    "toc": ("Contents entries", "Page titles in the table of contents"),
+    "toc_number": ("Contents numbers", "Page numbers and section ranges in the contents"),
+    "list_name": ("List names", "Names in character, item and enemy lists"),
+    "list_text": ("List descriptions", "Descriptions in character, item and enemy lists"),
     "header": ("Running header", "Top of each page"),
     "footer": ("Running footer", "Bottom of each page"),
 }
@@ -134,6 +142,10 @@ DEFAULT_STYLES: dict[TextRole, TextStyle] = {
     "hint": TextStyle(size_pt=8.5, color="#444444"),
     "ending": TextStyle(bold=True, align="center"),
     "caption": TextStyle(size_pt=8, align="center", color="#444444"),
+    "toc": TextStyle(space_after_mm=1.5),
+    "toc_number": TextStyle(),
+    "list_name": TextStyle(bold=True),
+    "list_text": TextStyle(space_after_mm=2),
     "header": TextStyle(size_pt=9, color="#555555"),
     "footer": TextStyle(size_pt=9, color="#555555"),
 }
@@ -197,6 +209,29 @@ class SectionLayout(_Model):
     hyphenate: bool = True
     #: Where an act's heading starts: the next right-hand page, the next page, or in the flow.
     act_break: Literal["right", "page", "none"] = "right"
+
+
+class ContentsLayout(_Model):
+    """The table of contents."""
+
+    #: Print only: each entry's page number.
+    page_numbers: bool = True
+    #: Dots from the title to its page number.
+    leaders: bool = True
+    #: Each act's section numbers ("1-120"), or the whole book's without acts.
+    section_ranges: bool = True
+    #: List the acts (otherwise one entry for all the sections).
+    acts: bool = True
+
+
+class ListLayout(_Model):
+    """Name-and-description lists (characters, items, enemies)."""
+
+    columns: int = Field(default=1, ge=1, le=2)
+    #: A hairline between entries.
+    rules: bool = False
+    #: The name on its own line (otherwise run into the description).
+    name_above: bool = True
 
 
 #: Pages per signature: 0 means one signature for the whole book (saddle stitch).
@@ -284,6 +319,10 @@ _SELECTORS: dict[TextRole, str] = {
     "hint": ".hint",
     "ending": "p.ending",
     "caption": ".art figcaption",
+    "toc": ".toc li",
+    "toc_number": ".toc .toc-n, .toc a[href]::after",
+    "list_name": ".entry-list dt",
+    "list_text": ".entry-list dd",
 }
 
 _CASES = {"none": "none", "upper": "uppercase", "lower": "lowercase", "capitalize": "capitalize"}
@@ -390,6 +429,31 @@ def _no_running() -> str:
     return " ".join(f"@{e}-{b} {{ content: none; }}" for e in ("top", "bottom") for b in _BOXES)
 
 
+def _lists(lists: ListLayout) -> list[str]:
+    out = []
+    if lists.columns > 1:
+        out.append(f"body .entry-list {{ columns: {lists.columns}; column-gap: 6mm; }}")
+    if lists.rules:
+        out.append(
+            "body .entry-list dd { border-bottom: 0.2mm solid #ccc; padding-bottom: 1.5mm; }"
+        )
+    if not lists.name_above:
+        out.append("body .entry-list dt { float: left; margin-right: 0.4em; }")
+        out.append('body .entry-list dt::after { content: "."; }')
+        out.append("body .entry-list dd { margin-left: 0; }")
+    return out
+
+
+def _contents(contents: ContentsLayout) -> list[str]:
+    """Page numbers in the printed contents (WeasyPrint's target counters)."""
+    if not contents.page_numbers:
+        return []
+    leader = "leader('.') " if contents.leaders else '" " '
+    return [
+        f"body .toc a[href]::after {{ content: {leader}target-counter(attr(href), page); }}",
+    ]
+
+
 def stylesheet(
     *,
     styles: Mapping[TextRole, TextStyle],
@@ -397,6 +461,8 @@ def stylesheet(
     footer: RunningLine,
     title_page: TitlePage,
     sections: SectionLayout,
+    contents: ContentsLayout | None = None,
+    lists: ListLayout | None = None,
     paged: bool,
     font_faces: str = "",
 ) -> str:
@@ -439,8 +505,10 @@ def stylesheet(
             f'body .sec + .sec::before {{ content: "{_DIVIDERS[sections.divider]}"; '
             "display: block; text-align: center; margin-bottom: 2mm; color: #777; }"
         )
+    out += _lists(lists or ListLayout())
     if not paged:
         return "\n".join(out)
+    out += _contents(contents or ContentsLayout())
     if sections.keep_together:
         out.append("body .sec { break-inside: avoid; }")
     act_break = {"right": "right", "page": "page", "none": "auto"}[sections.act_break]

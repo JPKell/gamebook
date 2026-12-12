@@ -24,9 +24,11 @@
       {% if tp.show_edition %}<p class="edition">{{ tier_label }} edition</p>{% endif %}
     </div>
   {% elif part.kind == "html" %}
-    <div class="matter {{ part.cls }}">{{ part.html }}</div>
+    <div class="matter {{ part.cls }}"{% if part.anchor %} id="{{ part.anchor }}"{% endif %}>{{ part.html }}</div>
+  {% elif part.kind == "contents" %}
+    <div class="matter contents" id="{{ part.anchor }}">{% with title=part.title, entries=part.entries, intro=part.intro, outro=part.outro, empty=none, codex=false %}{% include "appendix/contents.html" %}{% endwith %}</div>
   {% elif part.kind == "begin" %}
-    <div class="begin"><p>Now turn to section <a class="turn" href="{{ href(part.n) }}">{{ part.n }}</a> and begin your adventure.</p></div>
+    <div class="begin" id="begin"><p>{{ part.before }}<a class="turn" href="{{ href(part.n) }}">{{ part.n }}</a>{{ part.after }}</p></div>
   {% elif part.kind == "act" %}
     {% if part.art %}<div class="artpage{% if part.art.bleed %} full{% endif %} side-recto opener">{{ figure(part.art) }}</div>{% endif %}
     <h1 class="act" id="act-{{ part.index }}">{{ part.title }}</h1>

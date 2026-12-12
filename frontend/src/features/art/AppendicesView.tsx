@@ -39,7 +39,13 @@ const KINDS: { value: Appendix['kind'] & string; label: string; hint: string }[]
   { value: 'glossary', label: 'Glossary', hint: 'Lore entries of type "glossary".' },
   { value: 'maps', label: 'Maps', hint: 'Each map as a page with a marker legend.' },
   { value: 'custom', label: 'Custom page', hint: "Markdown: an author's note, credits…" },
+  {
+    value: 'contents',
+    label: 'Contents',
+    hint: 'The front matter, acts and back matter, with page numbers in print.',
+  },
 ]
+const LISTABLE = ['bestiary', 'items', 'personae']
 
 /** Back matter for one book: choose, order and configure appendices, with a live preview. */
 export function AppendicesView({
@@ -223,7 +229,29 @@ function AppendixEditor({
             )}
           </Field>
         )}
-        {(a.kind === 'bestiary' || a.kind === 'items' || a.kind === 'personae') && (
+        {LISTABLE.includes(a.kind) && (
+          <Field
+            label="Style"
+            hint={
+              o.style === 'list'
+                ? 'Each name with its description. Columns and spacing are under Page layout → Contents.'
+                : undefined
+            }
+          >
+            {(id) => (
+              <Select
+                id={id}
+                value={o.style}
+                options={[
+                  { value: 'full', label: 'Full entries' },
+                  { value: 'list', label: 'Names and descriptions' },
+                ]}
+                onValueChange={(style) => style && opt({ style })}
+              />
+            )}
+          </Field>
+        )}
+        {LISTABLE.includes(a.kind) && o.style !== 'list' && (
           <Checkbox
             label="Blank entries for the reader to fill in"
             checked={o.blank_entries}
@@ -237,14 +265,14 @@ function AppendixEditor({
             onCheckedChange={(hide_key_items) => opt({ hide_key_items })}
           />
         )}
-        {(a.kind === 'bestiary' || a.kind === 'items' || a.kind === 'personae') && (
+        {LISTABLE.includes(a.kind) && o.style !== 'list' && (
           <Checkbox
             label="Show portraits"
             checked={o.show_images}
             onCheckedChange={(show_images) => opt({ show_images })}
           />
         )}
-        {a.kind === 'items' && (
+        {(a.kind === 'items' || (a.kind === 'bestiary' && o.style === 'list')) && (
           <Field label="Order">
             {(id) => (
               <Select
@@ -259,7 +287,7 @@ function AppendixEditor({
             )}
           </Field>
         )}
-        {a.kind === 'bestiary' && (
+        {a.kind === 'bestiary' && o.style !== 'list' && (
           <div className="grid grid-cols-2 gap-3">
             <Field label="Order">
               {(id) => (

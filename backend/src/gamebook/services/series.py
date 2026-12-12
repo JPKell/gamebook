@@ -14,16 +14,23 @@ from gamebook.schemas.series import (
     SeriesUpdate,
 )
 from gamebook.services import refs
+from gamebook.services.auth_context import current_user_id
 from gamebook.services.common import assign_key, require
 
 
 def list_series(session: Session) -> list[Series]:
-    return list(session.scalars(select(Series).order_by(Series.title)))
+    stmt = select(Series).order_by(Series.title)
+    uid = current_user_id()
+    if uid is not None:
+        stmt = stmt.where(Series.owner_id == uid)
+    return list(session.scalars(stmt))
 
 
 def create_series(session: Session, data: SeriesCreate) -> Series:
+    uid = current_user_id()
     series = Series(
-        key=assign_key(session, Series, data.key, data.title),
+        owner_id=uid,
+        key=assign_key(session, Series, data.key, data.title, owner_id=uid),
         title=data.title,
         description=data.description,
         style=data.style.model_dump(),
@@ -47,7 +54,9 @@ def update_series(session: Session, series_id: str, data: SeriesUpdate) -> Serie
     series = require(session, Series, series_id)
     changes = data.model_dump(exclude_unset=True)
     if changes.get("key") is not None:
-        series.key = assign_key(session, Series, data.key, series.title, exclude_id=series.id)
+        series.key = assign_key(
+            session, Series, data.key, series.title, exclude_id=series.id, owner_id=series.owner_id
+        )
     for field in ("title", "description"):
         if changes.get(field) is not None:
             setattr(series, field, changes[field])

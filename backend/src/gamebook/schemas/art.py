@@ -228,7 +228,7 @@ class MapOut(Out):
 # ── appendices ────────────────────────────────────────────────────────────
 
 AppendixKind = Literal[
-    "bestiary", "sheet", "items", "rules", "personae", "glossary", "maps", "custom"
+    "bestiary", "sheet", "items", "rules", "personae", "glossary", "maps", "custom", "contents"
 ]
 
 
@@ -245,6 +245,8 @@ class AppendixOptions(In):
     #: Bestiary: one stat block per level used, or a table of every level used.
     stat_mode: Literal["levels", "table"] = "levels"
     show_images: bool = True
+    #: Bestiary, items and characters: full entries, or a list of names and descriptions.
+    style: Literal["full", "list"] = "full"
     #: Custom pages: Markdown with [[mentions]].
     body: str = Field(default="", max_length=50_000)
     #: Maps appendix: which maps (empty: all the book can use).

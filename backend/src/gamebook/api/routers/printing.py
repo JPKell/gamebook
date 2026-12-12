@@ -6,18 +6,21 @@ from fastapi.responses import FileResponse, HTMLResponse
 
 from gamebook.api.deps import SessionDep, SettingsDep
 from gamebook.config import Settings
+from gamebook.core.matter import BookPages
 from gamebook.schemas.playtest import JobOut
 from gamebook.schemas.printing import (
     ExportIn,
     FontOut,
     FontsOut,
+    GeneratedTextOut,
+    PagePreviewOut,
     PreflightOut,
     ReshuffleIn,
     ReshuffleOut,
     VerifyIn,
     VerifyOut,
 )
-from gamebook.services import fonts, playtest, printing
+from gamebook.services import fonts, pages, playtest, printing
 from gamebook.services.assets import Store
 from gamebook.services.errors import InvalidError
 
@@ -50,6 +53,34 @@ def print_preview(
             ),
         },
     )
+
+
+@router.get("/books/{book_id}/pages", response_model=BookPages)
+def get_book_pages(book_id: str, session: SessionDep) -> BookPages:
+    """The front matter's pages, in order, with the author's text."""
+    return pages.get_pages(session, book_id)
+
+
+@router.put("/books/{book_id}/pages", response_model=BookPages)
+def save_book_pages(book_id: str, data: BookPages, session: SessionDep) -> BookPages:
+    return pages.save_pages(session, book_id, data)
+
+
+@router.get("/books/{book_id}/pages/{page_id}/preview", response_model=PagePreviewOut)
+def preview_book_page(
+    book_id: str, page_id: str, session: SessionDep, tier: str | None = None
+) -> PagePreviewOut:
+    """One page as the edition prints it (for a sandboxed iframe)."""
+    title, document = pages.preview(session, book_id, page_id, tier)
+    return PagePreviewOut(title=title, document=document)
+
+
+@router.get("/books/{book_id}/pages/{page_id}/generated", response_model=GeneratedTextOut)
+def generated_page_text(
+    book_id: str, page_id: str, session: SessionDep, tier: str | None = None
+) -> GeneratedTextOut:
+    """A generated page's text as Markdown, to replace it with an edited copy."""
+    return GeneratedTextOut(markdown=pages.generated_text(session, book_id, page_id, tier))
 
 
 @router.post("/books/{book_id}/print/reshuffle", response_model=ReshuffleOut)

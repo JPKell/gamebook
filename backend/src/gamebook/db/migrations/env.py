@@ -26,6 +26,15 @@ def run_online() -> None:
     assert url, "sqlalchemy.url must be set"
     engine = make_engine(url)
     with engine.connect() as connection:
+        is_sqlite = connection.dialect.name == "sqlite"
+        if is_sqlite:
+            # SQLite batch migrations drop-and-recreate tables; foreign_keys=ON
+            # would trigger ON DELETE CASCADE on child tables during DROP TABLE.
+            # PRAGMA foreign_keys only takes effect outside a transaction.
+            connection.commit()
+            raw = connection.connection.dbapi_connection
+            assert raw is not None
+            raw.execute("PRAGMA foreign_keys=OFF")
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
@@ -34,6 +43,14 @@ def run_online() -> None:
         )
         with context.begin_transaction():
             context.run_migrations()
+        if is_sqlite:
+            connection.commit()
+            raw = connection.connection.dbapi_connection
+            assert raw is not None
+            violations = raw.execute("PRAGMA foreign_key_check").fetchall()
+            raw.execute("PRAGMA foreign_keys=ON")
+            if violations:
+                raise RuntimeError(f"Foreign key violations after migration: {violations}")
     engine.dispose()
 
 

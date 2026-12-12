@@ -30,6 +30,8 @@ def css(mode: str, setup: PageSetup, *, marks: bool = False, font_faces: str = "
             footer=setup.footer,
             title_page=setup.title_page,
             sections=setup.sections,
+            contents=setup.contents,
+            lists=setup.lists,
             paged=mode == "print",
             font_faces=font_faces,
         )
@@ -47,12 +49,17 @@ def document(
     setup: PageSetup,
     href: Callable[[int], str] = lambda n: f"#s{n}",
     anchor: Callable[[int], str] = lambda n: f"s{n}",
+    link: Callable[[str], str] = lambda a: f"#{a}",
     css_href: str | None = None,
     xhtml: bool = False,
     marks: bool = False,
     font_faces: str = "",
 ) -> str:
-    """The whole book (or one EPUB chunk of it) as an HTML document."""
+    """The whole book (or one EPUB chunk of it) as an HTML document.
+
+    ``href``: a section number's link; ``link``: any other anchor's (the contents'),
+    empty for no link.
+    """
     return (
         _env()
         .get_template("print/book.html")
@@ -67,6 +74,7 @@ def document(
             css_href=css_href,
             href=href,
             anchor=anchor,
+            link=link,
             xhtml=xhtml,
         )
     )

@@ -4,15 +4,18 @@ import {
   ChevronRight,
   History,
   Library,
+  LogOut,
   Monitor,
   Moon,
   Search,
   Sun,
+  User,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 
-import { useBook, useSeries } from '@/api/queries'
+import { api, unwrap } from '@/api/client'
+import { useAuthMe, useBook, useSeries } from '@/api/queries'
 import { Menu, MenuItem, MenuSeparator } from '@/components/ui/menu'
 
 import { Button } from '@/components/ui/button'
@@ -30,9 +33,22 @@ const THEME_CYCLE: Record<ThemePref, { next: ThemePref; icon: typeof Sun; label:
 }
 
 export function TopBar() {
-  const { theme, setTheme, tier, setTier, setPaletteOpen } = useUiStore()
+  const { theme, setTheme, tier, setTier, setPaletteOpen, setLastBookId } = useUiStore()
   const themeInfo = THEME_CYCLE[theme]
   const [checkpoints, setCheckpoints] = useState(false)
+  const auth = useAuthMe()
+  const showCheckpoints = !auth.data?.sso_enabled || Boolean(auth.data.user?.is_admin)
+  const signedInUser = auth.data?.sso_enabled ? auth.data.user : null
+
+  async function handleSignOut() {
+    setLastBookId(null)
+    try {
+      const res = await unwrap(api.POST('/api/auth/logout'))
+      window.location.assign(res.logout_url || '/?signed_out=1')
+    } catch {
+      window.location.assign('/api/auth/logout')
+    }
+  }
 
   return (
     <header className="flex h-12 items-center gap-3 border-b border-border bg-surface px-3">
@@ -70,16 +86,20 @@ export function TopBar() {
         ))}
       </div>
 
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={() => setCheckpoints(true)}
-        aria-label="Checkpoints"
-        title="Checkpoints (whole-library snapshots)"
-      >
-        <History className="size-4" aria-hidden />
-      </Button>
-      <CheckpointsDialog open={checkpoints} onOpenChange={setCheckpoints} />
+      {showCheckpoints && (
+        <>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setCheckpoints(true)}
+            aria-label="Checkpoints"
+            title="Checkpoints (whole-library snapshots)"
+          >
+            <History className="size-4" aria-hidden />
+          </Button>
+          <CheckpointsDialog open={checkpoints} onOpenChange={setCheckpoints} />
+        </>
+      )}
       <Button
         variant="ghost"
         size="icon"
@@ -89,6 +109,32 @@ export function TopBar() {
       >
         <themeInfo.icon className="size-4" aria-hidden />
       </Button>
+      {signedInUser && (
+        <Menu
+          align="end"
+          trigger={
+            <button
+              type="button"
+              className="flex h-8 items-center gap-1.5 rounded-md border border-border bg-bg px-2 text-xs font-medium text-text hover:bg-surface-2"
+              aria-label={`Account: ${signedInUser.display_name}`}
+            >
+              <User className="size-3.5 text-muted" aria-hidden />
+              <span className="max-w-28 truncate">{signedInUser.display_name}</span>
+              <ChevronDown className="size-3 text-muted" aria-hidden />
+            </button>
+          }
+        >
+          <div className="px-2.5 py-1.5 text-xs">
+            <div className="font-medium text-text">{signedInUser.display_name}</div>
+            <div className="text-muted">@{signedInUser.username}</div>
+            {signedInUser.email && <div className="text-muted">{signedInUser.email}</div>}
+          </div>
+          <MenuSeparator />
+          <MenuItem icon={<LogOut />} onSelect={() => void handleSignOut()}>
+            Sign out
+          </MenuItem>
+        </Menu>
+      )}
     </header>
   )
 }

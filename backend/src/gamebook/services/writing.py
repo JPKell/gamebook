@@ -481,7 +481,10 @@ def start_variant(session: Session, runner: JobRunner, variant_id: str, data: Ge
         raise ConflictError("This section is already being written")
     book = require(session, Book, node.book_id)
     _check_ready(session, book.series_id)
+    from gamebook.services.auth_context import current_user_id
+
     job = Job(
+        owner_id=current_user_id(),
         kind="write",
         label=f"Write '{node.title}'" + (f" ({v.label})" if v.label != "Default" else ""),
         total=1,
@@ -524,7 +527,10 @@ def start_act(session: Session, runner: JobRunner, act_id: str, data: ActGenerat
         raise InvalidError("Nothing in this act matches; try another filter")
     if _busy(session, set(targets)):
         raise ConflictError("Some of these sections are already being written")
+    from gamebook.services.auth_context import current_user_id
+
     job = Job(
+        owner_id=current_user_id(),
         kind="write_act",
         label=f"Write {act.title} ({len(targets)} section{'s' if len(targets) != 1 else ''})",
         total=len(targets),
