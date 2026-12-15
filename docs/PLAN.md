@@ -236,6 +236,13 @@ and watch downstream nodes go stale.
 - Signatures with blank padding; folded sheets (2 pages per side) laid out in booklet order.
 - The Page layout designer with a live sample PDF.
 
+## Book pages ✅ (2026-10-20, see `docs/handoffs/v2-book-pages.md`)
+
+- Edit the front matter's text: before, after or instead of the generated pages.
+- Your own text pages, in any order; the "turn to 1" line.
+- A table of contents (front or back) with page numbers; name-and-description lists of
+  characters, items and enemies; their styles in Page layout.
+
 ## Later / deferred
 
 Cross-book carry-over (CharacterSnapshot + import policy), combined vs. per-tier print

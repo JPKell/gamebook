@@ -11,6 +11,7 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Callable
+from html.parser import HTMLParser
 
 from markupsafe import Markup
 
@@ -91,3 +92,90 @@ def to_html(source: str, resolve: Resolver | None = None) -> Markup:
     flush_para()
     close_list()
     return Markup("\n".join(out))
+
+
+class _ToMarkdown(HTMLParser):
+    """Our own generated HTML back to this Markdown subset (for "edit the text")."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        #: (text, list number): items of one list stay together.
+        self.blocks: list[tuple[str, int | None]] = []
+        self.buf: list[str] = []
+        self.prefix = ""
+        self.lists: list[str] = []
+        self.list_no = 0
+        self.skip = 0
+
+    def _flush(self) -> None:
+        text = re.sub(r"\s+", " ", "".join(self.buf)).strip()
+        self.buf.clear()
+        if text:
+            item = self.prefix.startswith(("- ", "1. "))
+            self.blocks.append((self.prefix + text, self.list_no if item else None))
+        self.prefix = ""
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in ("h1", "table", "style"):
+            self.skip += 1  # the page title is separate; tables don't fit Markdown
+            return
+        if self.skip:
+            return
+        if tag in ("p", "h2", "h3", "h4", "li", "div"):
+            self._flush()
+            self.prefix = {"h2": "# ", "h3": "## ", "h4": "### "}.get(tag, "")
+            if tag == "li":
+                self.prefix = "- " if not self.lists or self.lists[-1] == "ul" else "1. "
+        elif tag in ("ul", "ol"):
+            self._flush()
+            self.lists.append(tag)
+            self.list_no += 1
+        elif tag in ("strong", "b"):
+            self.buf.append("**")
+        elif tag in ("em", "i"):
+            self.buf.append("*")
+        elif tag == "hr":
+            self._flush()
+            self.blocks.append(("---", None))
+        elif tag == "br":
+            self.buf.append(" ")
+
+    def handle_endtag(self, tag: str) -> None:
+        if self.skip:
+            if tag in ("h1", "table", "style"):
+                self.skip -= 1
+            return
+        if tag in ("strong", "b"):
+            self.buf.append("**")
+        elif tag in ("em", "i"):
+            self.buf.append("*")
+        elif tag in ("ul", "ol"):
+            self._flush()
+            if self.lists:
+                self.lists.pop()
+        elif tag in ("p", "h2", "h3", "h4", "li", "div", "section"):
+            self._flush()
+
+    def handle_data(self, data: str) -> None:
+        if not self.skip:
+            self.buf.append(data)
+
+
+def from_html(source: str) -> str:
+    """Markdown for HTML this app generated: headings, paragraphs, lists, bold, italic.
+
+    The first-level heading (the page title) and tables are left out. List items stay
+    together; other blocks are separated by a blank line.
+    """
+    p = _ToMarkdown()
+    p.feed(source)
+    p.close()
+    p._flush()
+    out: list[str] = []
+    last: int | None = None
+    for block, group in p.blocks:
+        if out and (group is None or group != last):
+            out.append("")
+        out.append(block)
+        last = group
+    return "\n".join(out) + ("\n" if out else "")

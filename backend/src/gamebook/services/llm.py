@@ -30,6 +30,7 @@ from gamebook.schemas.llm import (
     TemplatePreviewOut,
     WritingSettings,
 )
+from gamebook.services.auth_context import current_owg_access_token, current_user_id, get_auth
 from gamebook.services.common import require
 from gamebook.services.errors import ConflictError, InvalidError
 
@@ -39,18 +40,34 @@ from gamebook.services.errors import ConflictError, InvalidError
 #: Shown instead of header values that look secret (and kept when sent back).
 MASK = "********"
 _SECRET_HEADER = ("auth", "key", "token", "secret", "cookie", "password")
+OWG_TOKEN_ENV = "OWG_ACCESS_TOKEN"
 
 
 def _secret(name: str) -> bool:
     return any(word in name.lower() for word in _SECRET_HEADER)
 
 
+def _is_owg_provider(p: LlmProvider) -> bool:
+    """True if this provider should authenticate with the signed-in user's OWG ``owg-models`` token."""
+    if p.kind != "openai":
+        return False
+    if p.api_key_env == OWG_TOKEN_ENV:
+        return True
+    owg_url = (
+        os.environ.get("GAMEBOOK_OWG_MODELS_URL") or os.environ.get("LLM_ENDPOINT") or ""
+    ).rstrip("/")
+    return bool(owg_url and p.base_url.rstrip("/") == owg_url)
+
+
 def provider_out(p: LlmProvider) -> ProviderOut:
+    has_owg_session = get_auth().token_resolver is not None and _is_owg_provider(p)
     return ProviderOut.model_validate(
         {
             **{k: getattr(p, k) for k in ProviderOut.model_fields if hasattr(p, k)},
             "headers": {k: (MASK if _secret(k) else v) for k, v in (p.headers or {}).items()},
-            "api_key_present": bool(p.api_key_env and os.environ.get(p.api_key_env)),
+            "api_key_present": bool(
+                (p.api_key_env and os.environ.get(p.api_key_env)) or has_owg_session
+            ),
         }
     )
 
@@ -96,6 +113,7 @@ def delete_provider(session: Session, provider_id: str) -> None:
 
 
 def config(p: LlmProvider) -> ProviderConfig:
+    owg_token = current_owg_access_token() if _is_owg_provider(p) else None
     return ProviderConfig(
         id=p.id,
         kind=p.kind,
@@ -104,6 +122,7 @@ def config(p: LlmProvider) -> ProviderConfig:
         max_concurrency=p.max_concurrency,
         timeout_s=p.timeout_s,
         headers=dict(p.headers),
+        api_key_override=owg_token,
     )
 
 
@@ -357,7 +376,11 @@ def call(
         + completion_tokens * float(info.get("output_per_mtok", 0) or 0)
     ) / 1_000_000
     with db.session() as s:
+        owner_id = current_user_id()
+        if owner_id is None and scope.series_id is not None:
+            owner_id = s.scalar(select(Series.owner_id).where(Series.id == scope.series_id))
         row = LlmCall(
+            owner_id=owner_id,
             role=role,
             template_id=tpl_id,
             template_version=tpl_version,
@@ -432,6 +455,9 @@ def list_calls(
     from gamebook.schemas.llm import LlmCallOut
 
     q = select(LlmCall)
+    uid = current_user_id()
+    if uid is not None:
+        q = q.where(LlmCall.owner_id == uid)
     for col, value in (
         (LlmCall.series_id, series_id),
         (LlmCall.node_id, node_id),
@@ -448,6 +474,9 @@ def list_calls(
 
 def costs(session: Session, series_id: str | None) -> CostsOut:
     q = select(LlmCall)
+    uid = current_user_id()
+    if uid is not None:
+        q = q.where(LlmCall.owner_id == uid)
     if series_id:
         q = q.where(LlmCall.series_id == series_id)
     groups: dict[str, dict[str, list[float]]] = {

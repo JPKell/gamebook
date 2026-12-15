@@ -15,7 +15,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from gamebook.core.layout import (
     ROLES,
+    ContentsLayout,
     Imposition,
+    ListLayout,
     RunningLine,
     SectionLayout,
     TextRole,
@@ -60,6 +62,8 @@ class PageSetup(_Model):
     title_page: TitlePage = Field(default_factory=TitlePage)
     sections: SectionLayout = Field(default_factory=SectionLayout)
     imposition: Imposition = Field(default_factory=Imposition)
+    contents: ContentsLayout = Field(default_factory=ContentsLayout)
+    lists: ListLayout = Field(default_factory=ListLayout)
 
     @field_validator("styles", mode="before")
     @classmethod

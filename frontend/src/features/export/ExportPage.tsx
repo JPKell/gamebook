@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import {
   BadgeCheck,
+  BookOpenText,
   CircleAlert,
   Download,
   FileText,
@@ -73,8 +74,14 @@ export function ExportPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Export</h1>
         <span className="text-muted">{book.data?.title}</span>
         <Link
-          to={`/export/${bookId}/layout`}
+          to={`/export/${bookId}/pages`}
           className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ml-auto')}
+        >
+          <BookOpenText className="size-4" /> Book pages
+        </Link>
+        <Link
+          to={`/export/${bookId}/layout`}
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
         >
           <LayoutTemplate className="size-4" /> Page layout
         </Link>

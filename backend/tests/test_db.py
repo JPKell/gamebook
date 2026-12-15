@@ -101,3 +101,44 @@ def test_migrations_downgrade_and_reapply(tmp_path: Path) -> None:
     assert tables <= {"alembic_version"}
     migrate.upgrade(url)
     assert "node" in inspect(Database(url).engine).get_table_names()
+
+
+def test_migration_0012_preserves_existing_books_and_nodes(tmp_path: Path) -> None:
+    """Batch-altering ``series`` must not cascade-delete books/acts/nodes in SQLite."""
+    url = f"sqlite:///{tmp_path / 'preserve.db'}"
+    migrate.upgrade(url, "0011")
+    now = "2026-10-19 00:00:00"
+    with Database(url).engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO series (id, key, title, description, style, writing, created_at, updated_at) "
+                "VALUES ('s1', 'demo_series', 'Demo', '', '{}', '{}', :now, :now)"
+            ),
+            {"now": now},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO book (id, series_id, key, number, title, synopsis, style_overrides, "
+                "print_setup, print_seed, print_numbers, pages, start_node_id, created_at, updated_at) "
+                "VALUES ('b1', 's1', 'b1', 1, 'Demo Book', '', '{}', '{}', 1, '{}', '{}', NULL, :now, :now)"
+            ),
+            {"now": now},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO act (id, book_id, key, position, title, color, summary, created_at, updated_at) "
+                "VALUES ('a1', 'b1', 'act_1', 0, 'Act 1', NULL, '', :now, :now)"
+            ),
+            {"now": now},
+        )
+    migrate.upgrade(url, "head")
+    with Database(url).engine.connect() as conn:
+        assert conn.execute(text("SELECT COUNT(*) FROM series")).scalar() == 1
+        assert conn.execute(text("SELECT COUNT(*) FROM book")).scalar() == 1
+        assert conn.execute(text("SELECT COUNT(*) FROM act")).scalar() == 1
+        owner = conn.execute(text("SELECT owner_id FROM series WHERE id='s1'")).scalar()
+        assert owner is not None
+        uname = conn.execute(
+            text('SELECT username FROM "user" WHERE id=:uid'), {"uid": owner}
+        ).scalar()
+        assert uname == "jpk"

@@ -11,11 +11,13 @@ export type Line = { verso: Slots; recto: Slots; text: string; gap_mm: number }
 export type TitlePage = Required<S['TitlePage']>
 export type Sections = Required<S['SectionLayout']>
 export type Imposition = Required<S['Imposition']>
+export type Contents = Required<S['ContentsLayout']>
+export type Lists = Required<S['ListLayout']>
 
 /** The page setup with every layout part filled in (the server always sends them). */
 export type Layout = Omit<
   PageSetup,
-  'header' | 'footer' | 'title_page' | 'sections' | 'imposition' | 'styles'
+  'header' | 'footer' | 'title_page' | 'sections' | 'imposition' | 'styles' | 'contents' | 'lists'
 > & {
   styles: Record<string, TextStyle>
   header: Line
@@ -23,6 +25,8 @@ export type Layout = Omit<
   title_page: TitlePage
   sections: Sections
   imposition: Imposition
+  contents: Contents
+  lists: Lists
 }
 
 const NO_SLOTS: Slots = { left: 'none', center: 'none', right: 'none' }
@@ -64,6 +68,14 @@ export function asLayout(p: PageSetup): Layout {
       fold_marks: true,
       ...p.imposition,
     },
+    contents: {
+      page_numbers: true,
+      leaders: true,
+      section_ranges: true,
+      acts: true,
+      ...p.contents,
+    },
+    lists: { columns: 1, rules: false, name_above: true, ...p.lists },
   }
 }
 

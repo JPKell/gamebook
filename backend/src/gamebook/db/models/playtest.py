@@ -14,6 +14,9 @@ from gamebook.db.base import Base, IdMixin, utcnow
 class Job(IdMixin, Base):
     __tablename__ = "job"
 
+    owner_id: Mapped[str | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), index=True, default=None
+    )
     kind: Mapped[str] = mapped_column(String(32))
     #: queued | running | done | failed | cancelled
     status: Mapped[str] = mapped_column(String(16), default="queued")

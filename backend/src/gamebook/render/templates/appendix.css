@@ -22,3 +22,10 @@ td.num, th.num { text-align: center; width: 4.5rem; }
        border-radius: 999px; font: 600 .7rem/1 system-ui, sans-serif; padding: .2rem .35rem; }
 .mention { font-style: italic; }
 hr { border: 0; border-top: 1px solid var(--rule); margin: 1rem 0; }
+.entry-list { margin: .4rem 0; }
+.entry-list dt { font-weight: 600; break-after: avoid; }
+.entry-list dd { margin: 0 0 .6rem; break-inside: avoid; }
+.toc { list-style: none; padding: 0; margin: .5rem 0; }
+.toc li { margin: 0 0 .3rem; }
+.toc a { color: inherit; text-decoration: none; display: block; }
+.toc .toc-n { color: var(--muted); font-size: .9em; }

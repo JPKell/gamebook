@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Query, Response
 
-from gamebook.api.deps import SessionDep
+from gamebook.api.deps import AdminDep, SessionDep
 from gamebook.db.models import LlmCall, PromptTemplate
 from gamebook.schemas.llm import (
     CostsOut,
@@ -31,17 +31,19 @@ def list_providers(session: SessionDep) -> list[ProviderOut]:
 
 
 @router.post("/llm/providers", response_model=ProviderOut, status_code=201)
-def create_provider(data: ProviderIn, session: SessionDep) -> ProviderOut:
+def create_provider(data: ProviderIn, session: SessionDep, _admin: AdminDep) -> ProviderOut:
     return svc.provider_out(svc.create_provider(session, data))
 
 
 @router.patch("/llm/providers/{provider_id}", response_model=ProviderOut)
-def update_provider(provider_id: str, data: ProviderUpdate, session: SessionDep) -> ProviderOut:
+def update_provider(
+    provider_id: str, data: ProviderUpdate, session: SessionDep, _admin: AdminDep
+) -> ProviderOut:
     return svc.provider_out(svc.update_provider(session, provider_id, data))
 
 
 @router.delete("/llm/providers/{provider_id}", status_code=204)
-def delete_provider(provider_id: str, session: SessionDep) -> Response:
+def delete_provider(provider_id: str, session: SessionDep, _admin: AdminDep) -> Response:
     svc.delete_provider(session, provider_id)
     return Response(status_code=204)
 
@@ -58,13 +60,15 @@ def list_templates(session: SessionDep, role: str | None = None) -> list[PromptT
 
 
 @router.post("/llm/templates/{role}", response_model=TemplateOut, status_code=201)
-def save_template(role: str, data: TemplateIn, session: SessionDep) -> PromptTemplate:
+def save_template(
+    role: str, data: TemplateIn, session: SessionDep, _admin: AdminDep
+) -> PromptTemplate:
     """Save a new version of a role's template and make it active."""
     return svc.save_template(session, role, data)
 
 
 @router.post("/llm/templates/{template_id}/activate", response_model=TemplateOut)
-def activate_template(template_id: str, session: SessionDep) -> PromptTemplate:
+def activate_template(template_id: str, session: SessionDep, _admin: AdminDep) -> PromptTemplate:
     return svc.activate_template(session, template_id)
 
 

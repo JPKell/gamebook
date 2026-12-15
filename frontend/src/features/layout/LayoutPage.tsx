@@ -1,9 +1,18 @@
-import { ArrowLeft, FlipHorizontal2, RefreshCw, RotateCcw, Trash2, Upload } from 'lucide-react'
+import {
+  ArrowLeft,
+  BookOpenText,
+  FlipHorizontal2,
+  RefreshCw,
+  RotateCcw,
+  Trash2,
+  Upload,
+} from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 
 import { useBook } from '@/api/queries'
 import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { Field } from '@/components/ui/field'
 import { Checkbox, NumberInput, Select, TextInput } from '@/components/ui/inputs'
 import { Tabs } from '@/components/ui/tabs'
@@ -56,6 +65,12 @@ export function LayoutPage() {
         <span className="ml-auto text-xs text-muted" role="status">
           {save.isPending ? 'Saving…' : save.error ? '' : layout ? 'Saved' : ''}
         </span>
+        <Link
+          to={`/export/${bookId}/pages`}
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
+        >
+          <BookOpenText className="size-4" /> Book pages
+        </Link>
         <Select
           aria-label="Edition"
           value={edition}
@@ -87,6 +102,11 @@ export function LayoutPage() {
                   value: 'sections',
                   label: 'Title & sections',
                   content: <SectionsTab l={layout} update={update} />,
+                },
+                {
+                  value: 'contents',
+                  label: 'Contents',
+                  content: <ContentsTab l={layout} update={update} bookId={bookId} />,
                 },
                 {
                   value: 'printing',
@@ -141,7 +161,9 @@ function Preview({
     >
       <div className="flex flex-wrap items-center gap-3 border-b border-border bg-surface px-3 py-2 text-sm">
         <span className="font-medium">Sample</span>
-        <span className="text-xs text-muted">Front matter and the first sections, as printed.</span>
+        <span className="text-xs text-muted">
+          Front matter, the first sections and the start of the back matter, as printed.
+        </span>
         <div className="ml-auto flex items-center gap-3">
           {l.imposition.fold && (
             <Checkbox checked={sheets} onCheckedChange={setSheets} label="Folded sheets" />
@@ -1060,6 +1082,96 @@ function SectionsTab({ l, update }: { l: Layout; update: Update }) {
             label="Hyphenate body text"
           />
         </div>
+      </Section>
+    </div>
+  )
+}
+
+// ── contents & lists ─────────────────────────────────────────────────────
+
+function ContentsTab({ l, update, bookId }: { l: Layout; update: Update; bookId: string }) {
+  const c = l.contents
+  const li = l.lists
+  const setC = (patch: Partial<Layout['contents']>) =>
+    update((x) => ({ ...x, contents: { ...x.contents, ...patch } }))
+  const setL = (patch: Partial<Layout['lists']>) =>
+    update((x) => ({ ...x, lists: { ...x.lists, ...patch } }))
+  return (
+    <div className="space-y-6">
+      <Section
+        title="Table of contents"
+        hint={
+          <>
+            Add a contents page under{' '}
+            <Link to={`/export/${bookId}/pages`} className="text-accent hover:underline">
+              Book pages
+            </Link>{' '}
+            (front) or as an appendix (back). Its text styles are under Text: Contents entries and
+            Contents numbers.
+          </>
+        }
+      >
+        <div className="flex flex-col gap-2">
+          <Checkbox
+            checked={c.page_numbers}
+            onCheckedChange={(v) => setC({ page_numbers: v })}
+            label="Page numbers (print)"
+          />
+          <Checkbox
+            checked={c.leaders}
+            disabled={!c.page_numbers}
+            onCheckedChange={(v) => setC({ leaders: v })}
+            label="Dot leaders to the page number"
+          />
+          <Checkbox
+            checked={c.acts}
+            onCheckedChange={(v) => setC({ acts: v })}
+            label="List each act (otherwise one entry for the adventure)"
+          />
+          <Checkbox
+            checked={c.section_ranges}
+            onCheckedChange={(v) => setC({ section_ranges: v })}
+            label="Show section numbers (sections 1–120)"
+          />
+        </div>
+      </Section>
+      <Section
+        title="Character, item and enemy lists"
+        hint="Appendices set to “Names and descriptions”. Their text styles are under Text: List names and List descriptions."
+      >
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Columns">
+            {(id) => (
+              <Select
+                id={id}
+                value={String(li.columns)}
+                options={[
+                  { value: '1', label: 'One' },
+                  { value: '2', label: 'Two' },
+                ]}
+                onValueChange={(v) => v && setL({ columns: Number(v) })}
+              />
+            )}
+          </Field>
+          <Field label="Name">
+            {(id) => (
+              <Select
+                id={id}
+                value={li.name_above ? 'above' : 'run_in'}
+                options={[
+                  { value: 'above', label: 'On its own line' },
+                  { value: 'run_in', label: 'Run into the description' },
+                ]}
+                onValueChange={(v) => v && setL({ name_above: v === 'above' })}
+              />
+            )}
+          </Field>
+        </div>
+        <Checkbox
+          checked={li.rules}
+          onCheckedChange={(v) => setL({ rules: v })}
+          label="A line between entries"
+        />
       </Section>
     </div>
   )

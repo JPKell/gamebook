@@ -48,9 +48,12 @@ class ProviderConfig:
     max_concurrency: int = 2
     timeout_s: float = 120.0
     headers: dict[str, str] = field(default_factory=dict)
+    api_key_override: str | None = None
 
     @property
     def api_key(self) -> str | None:
+        if self.api_key_override:
+            return self.api_key_override
         return os.environ.get(self.api_key_env) if self.api_key_env else None
 
 

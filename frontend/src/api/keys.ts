@@ -2,6 +2,7 @@
  * invalidation refreshes graph, problems and history together. */
 export const qk = {
   health: ['health'] as const,
+  authMe: ['auth', 'me'] as const,
   seriesList: ['series'] as const,
   series: (id: string) => ['series', id] as const,
   book: (id: string) => ['book', id] as const,

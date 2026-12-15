@@ -71,6 +71,9 @@ class LlmCall(IdMixin, Base):
     latency_ms: Mapped[int] = mapped_column(Integer, default=0)
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
     #: Kept (as NULL) when the series is deleted or replaced: the cost history stays.
+    owner_id: Mapped[str | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), index=True, default=None
+    )
     series_id: Mapped[str | None] = mapped_column(
         ForeignKey("series.id", ondelete="SET NULL"), index=True
     )

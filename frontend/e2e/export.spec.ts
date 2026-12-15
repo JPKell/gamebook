@@ -150,3 +150,83 @@ test('lay out the page: styles, running heads and folded sheets', async ({ page 
   })
   await expect(downloads).toContainText(/sheets in \d+ signature/)
 })
+
+test('edit the book pages and add a contents page and lists', async ({ page }) => {
+  const bookId = await book(page)
+  type Pages = {
+    begin: string
+    pages: { id: string; kind: string; title: string; mode: string; intro: string; body: string }[]
+  }
+  const pages = async () =>
+    (await (await page.request.get(`/api/books/${bookId}/pages`)).json()) as Pages
+  await page.goto(`/export/${bookId}`)
+  await page.getByRole('link', { name: 'Book pages' }).click()
+  await expect(page.getByRole('heading', { name: 'Book pages' })).toBeVisible()
+  const list = page.getByRole('list', { name: 'Pages' })
+
+  // How to Play: text before the generated rules, shown in the preview.
+  await list.getByRole('button', { name: /^How to Play/ }).click()
+  await page.getByLabel('Text before').fill('Read this **first**.')
+  await page.getByLabel('Text before').blur()
+  await expect
+    .poll(async () => (await pages()).pages.find((p) => p.kind === 'rules')?.intro)
+    .toBe('Read this **first**.')
+  const preview = page.frameLocator('iframe[title="Preview of How to Play"]')
+  await expect(preview.locator('strong', { hasText: 'first' })).toBeVisible()
+  await expect(preview.getByRole('heading', { name: 'Combat' })).toBeVisible()
+
+  // Your own text starts from the generated text.
+  await page.getByLabel('Text', { exact: true }).selectOption('custom')
+  await expect
+    .poll(async () => (await pages()).pages.find((p) => p.kind === 'rules'))
+    .toMatchObject({ mode: 'custom', body: expect.stringContaining('# Combat') })
+  await expect(page.getByLabel('Page text')).toHaveValue(/# Combat/)
+
+  // A text page of your own, before the generated pages.
+  await page.getByRole('button', { name: 'Add page' }).click()
+  await page.getByRole('menuitem', { name: 'Text page' }).click()
+  await page.getByLabel('Title').fill('Before You Begin')
+  await page.getByLabel('Title').press('Enter')
+  await page.getByLabel('Page text').fill('A long time ago…')
+  await page.getByLabel('Page text').blur()
+  await expect
+    .poll(async () => (await pages()).pages[0])
+    .toMatchObject({ kind: 'text', title: 'Before You Begin', body: 'A long time ago…' })
+
+  // The begin line.
+  await list.getByRole('button', { name: /Turn to section 1/ }).click()
+  await page.getByLabel('Text', { exact: true }).fill('Your quest begins at {n}.')
+  await page.getByLabel('Text', { exact: true }).press('Enter')
+  await expect.poll(async () => (await pages()).begin).toBe('Your quest begins at {n}.')
+
+  // Back matter: contents and the lists in one step.
+  await page.getByRole('button', { name: 'Add contents and lists' }).click()
+  const back = page.getByRole('list', { name: 'Back matter' })
+  await expect(back.getByRole('listitem')).toHaveText([
+    'Contents',
+    'Characters',
+    'Items',
+    'Enemies',
+  ])
+
+  // Layout: two-column lists.
+  await page.getByRole('link', { name: 'Page layout' }).click()
+  await page.getByRole('tab', { name: 'Contents' }).click()
+  await page.getByLabel('Columns').selectOption('2')
+  await expect
+    .poll(
+      async () =>
+        (
+          (await (await page.request.get(`/api/books/${bookId}/page-setup`)).json()) as {
+            lists: { columns: number }
+          }
+        ).lists.columns,
+    )
+    .toBe(2)
+
+  const proof = await (await page.request.get(`/api/books/${bookId}/print/preview`)).text()
+  expect(proof).toContain('Before You Begin')
+  expect(proof).toContain('Your quest begins at')
+  expect(proof).toContain('<dt>Orc</dt>')
+  expect(proof).toContain('href="#page-text-1"')
+})

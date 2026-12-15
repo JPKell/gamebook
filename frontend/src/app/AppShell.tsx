@@ -1,8 +1,11 @@
 import { Outlet } from 'react-router'
 import { Toaster } from 'sonner'
 
+import { useAuthMe } from '@/api/queries'
+
 import { CommandPalette } from './CommandPalette'
 import { NavRail } from './NavRail'
+import { SignInGate } from './SignInGate'
 import { StatusBar } from './StatusBar'
 import { TopBar } from './TopBar'
 import { useApplyTheme, useResolvedTheme } from './useTheme'
@@ -10,6 +13,12 @@ import { useApplyTheme, useResolvedTheme } from './useTheme'
 export function AppShell() {
   useApplyTheme()
   const theme = useResolvedTheme()
+  const auth = useAuthMe()
+
+  if (auth.data?.sso_enabled && !auth.data.authenticated) {
+    return <SignInGate configured={auth.data.configured} />
+  }
+
   return (
     <div className="grid h-dvh grid-cols-[auto_1fr] grid-rows-[auto_1fr_auto]">
       <a

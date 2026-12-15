@@ -27,6 +27,7 @@ from gamebook.schemas.playtest import (
     RunPage,
 )
 from gamebook.services import play, playtest, simpool
+from gamebook.services.auth_context import auth_scope, get_auth
 
 router = APIRouter(tags=["playtest"])
 
@@ -145,12 +146,13 @@ def cancel_job(job_id: str, session: SessionDep, runner: RunnerDep) -> Job:
 @router.get("/jobs/{job_id}/events", response_class=StreamingResponse)
 async def job_events(job_id: str, request: Request, db: DatabaseDep) -> StreamingResponse:
     """Server-sent events: the job (as ``JobOut`` JSON) whenever it changes, until it ends."""
+    auth_ctx = get_auth()
     with db.session() as s:
         playtest.get_job(s, job_id)  # 404 before streaming
 
     def snapshot() -> dict[str, Any] | None:
         try:
-            with db.session() as s:
+            with auth_scope(auth_ctx), db.session() as s:
                 return JobOut.model_validate(playtest.get_job(s, job_id)).model_dump(mode="json")
         except NotFoundError:
             return None  # deleted mid-stream (e.g. with its batch)

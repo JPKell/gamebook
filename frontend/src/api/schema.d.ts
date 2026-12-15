@@ -292,6 +292,90 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/auth/callback': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Auth Callback
+     * @description Complete OIDC sign-in, provision the user (+ demo book for new users), set cookie.
+     */
+    get: operations['auth_callback']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/auth/login': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Auth Login
+     * @description Begin the openWeightGym Authorization Code + PKCE sign-in flow.
+     */
+    get: operations['auth_login']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/auth/logout': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Auth Logout Get
+     * @description Browser-navigable logout: clears cookie and redirects to OIDC end-session.
+     */
+    get: operations['auth_logout_get']
+    put?: never
+    /**
+     * Auth Logout Post
+     * @description Clear local session cookie, revoke tokens, and return the OIDC end-session URL.
+     */
+    post: operations['auth_logout_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/auth/me': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Auth Me
+     * @description Current authentication state (always returns 200 so the UI can bootstrap cleanly).
+     */
+    get: operations['auth_me']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/batches/{batch_id}': {
     parameters: {
       query?: never
@@ -725,6 +809,67 @@ export interface paths {
     get: operations['get_page_setup']
     /** Save Page Setup */
     put: operations['save_page_setup']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/books/{book_id}/pages': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Book Pages
+     * @description The front matter's pages, in order, with the author's text.
+     */
+    get: operations['get_book_pages']
+    /** Save Book Pages */
+    put: operations['save_book_pages']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/books/{book_id}/pages/{page_id}/generated': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Generated Page Text
+     * @description A generated page's text as Markdown, to replace it with an edited copy.
+     */
+    get: operations['generated_page_text']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/books/{book_id}/pages/{page_id}/preview': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Preview Book Page
+     * @description One page as the edition prints it (for a sandboxed iframe).
+     */
+    get: operations['preview_book_page']
+    put?: never
     post?: never
     delete?: never
     options?: never
@@ -2514,7 +2659,16 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: 'bestiary' | 'sheet' | 'items' | 'rules' | 'personae' | 'glossary' | 'maps' | 'custom'
+      kind:
+        | 'bestiary'
+        | 'sheet'
+        | 'items'
+        | 'rules'
+        | 'personae'
+        | 'glossary'
+        | 'maps'
+        | 'custom'
+        | 'contents'
       options?: components['schemas']['AppendixOptions']
       /** Title */
       title?: string | null
@@ -2572,6 +2726,12 @@ export interface components {
        * @enum {string}
        */
       stat_mode?: 'levels' | 'table'
+      /**
+       * Style
+       * @default full
+       * @enum {string}
+       */
+      style?: 'full' | 'list'
       /** Tier */
       tier?: string | null
     }
@@ -2892,6 +3052,16 @@ export interface components {
       /** Status */
       status: string
     }
+    /** AuthMeOut */
+    AuthMeOut: {
+      /** Authenticated */
+      authenticated: boolean
+      /** Configured */
+      configured: boolean
+      /** Sso Enabled */
+      sso_enabled: boolean
+      user?: components['schemas']['UserOut'] | null
+    }
     /** BatchDetail */
     BatchDetail: {
       /** Book Id */
@@ -3124,6 +3294,60 @@ export interface components {
        * Format: date-time
        */
       updated_at: string
+    }
+    /**
+     * BookPage
+     * @description One front-matter page.
+     */
+    BookPage: {
+      /**
+       * Body
+       * @default
+       */
+      body?: string
+      /**
+       * Enabled
+       * @default true
+       */
+      enabled?: boolean
+      /** Id */
+      id: string
+      /**
+       * Intro
+       * @default
+       */
+      intro?: string
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: 'creation' | 'rules' | 'sheet' | 'contents' | 'text'
+      /**
+       * Mode
+       * @default generated
+       * @enum {string}
+       */
+      mode?: 'generated' | 'custom'
+      /**
+       * Outro
+       * @default
+       */
+      outro?: string
+      /**
+       * Title
+       * @default
+       */
+      title?: string
+    }
+    /** BookPages */
+    BookPages: {
+      /**
+       * Begin
+       * @default Now turn to section {n} and begin your adventure.
+       */
+      begin?: string
+      /** Pages */
+      pages?: components['schemas']['BookPage'][]
     }
     /** BookSummary */
     BookSummary: {
@@ -3555,6 +3779,32 @@ export interface components {
     ConsistencyIn: {
       /** Act Id */
       act_id?: string | null
+    }
+    /**
+     * ContentsLayout
+     * @description The table of contents.
+     */
+    ContentsLayout: {
+      /**
+       * Acts
+       * @default true
+       */
+      acts?: boolean
+      /**
+       * Leaders
+       * @default true
+       */
+      leaders?: boolean
+      /**
+       * Page Numbers
+       * @default true
+       */
+      page_numbers?: boolean
+      /**
+       * Section Ranges
+       * @default true
+       */
+      section_ranges?: boolean
     }
     /**
      * Context
@@ -4053,6 +4303,11 @@ export interface components {
        */
       notes?: string
     }
+    /** GeneratedTextOut */
+    GeneratedTextOut: {
+      /** Markdown */
+      markdown: string
+    }
     /** GiveItem */
     GiveItem: {
       /** Item */
@@ -4500,6 +4755,27 @@ export interface components {
       /** Node Id */
       node_id: string
     }
+    /**
+     * ListLayout
+     * @description Name-and-description lists (characters, items, enemies).
+     */
+    ListLayout: {
+      /**
+       * Columns
+       * @default 1
+       */
+      columns?: number
+      /**
+       * Name Above
+       * @default true
+       */
+      name_above?: boolean
+      /**
+       * Rules
+       * @default false
+       */
+      rules?: boolean
+    }
     /** LlmCallDetail */
     LlmCallDetail: {
       /** Book Id */
@@ -4615,6 +4891,11 @@ export interface components {
        * @default 0.7
        */
       temperature?: number
+    }
+    /** LogoutOut */
+    LogoutOut: {
+      /** Logout Url */
+      logout_url?: string | null
     }
     /** LootEntry */
     LootEntry: {
@@ -5052,6 +5333,13 @@ export interface components {
       /** Book Id */
       book_id: string
     }
+    /** PagePreviewOut */
+    PagePreviewOut: {
+      /** Document */
+      document: string
+      /** Title */
+      title: string
+    }
     /**
      * PageSetup
      * @description A book's printed page in mm. Defaults: 6x9 in trade paperback, 1/8 in bleed.
@@ -5062,6 +5350,7 @@ export interface components {
        * @default 3.175
        */
       bleed_mm?: number
+      contents?: components['schemas']['ContentsLayout']
       footer?: components['schemas']['RunningLine']
       /**
        * Gutter Mm
@@ -5070,6 +5359,7 @@ export interface components {
       gutter_mm?: number
       header?: components['schemas']['RunningLine']
       imposition?: components['schemas']['Imposition']
+      lists?: components['schemas']['ListLayout']
       /**
        * Margin Bottom Mm
        * @default 22
@@ -5114,6 +5404,7 @@ export interface components {
        * @default 3.175
        */
       bleed_mm?: number
+      contents?: components['schemas']['ContentsLayout']
       footer?: components['schemas']['RunningLine']
       /**
        * Gutter Mm
@@ -5122,6 +5413,7 @@ export interface components {
       gutter_mm?: number
       header?: components['schemas']['RunningLine']
       imposition?: components['schemas']['Imposition']
+      lists?: components['schemas']['ListLayout']
       /**
        * Margin Bottom Mm
        * @default 22
@@ -7039,6 +7331,29 @@ export interface components {
        */
       top_mm?: number
     }
+    /** UserOut */
+    UserOut: {
+      /** Display Name */
+      display_name: string
+      /** Email */
+      email?: string | null
+      /** Groups */
+      groups?: string[]
+      /**
+       * Has Models Scope
+       * @default false
+       */
+      has_models_scope?: boolean
+      /** Id */
+      id: string
+      /**
+       * Is Admin
+       * @default false
+       */
+      is_admin?: boolean
+      /** Username */
+      username: string
+    }
     /** ValidationError */
     ValidationError: {
       /** Context */
@@ -7997,6 +8312,179 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  auth_callback: {
+    parameters: {
+      query?: {
+        code?: string | null
+        state?: string | null
+        iss?: string | null
+        error?: string | null
+        error_description?: string | null
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  auth_login: {
+    parameters: {
+      query?: {
+        next?: string | null
+        prompt?: string | null
+        login_hint?: string | null
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  auth_logout_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  auth_logout_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['LogoutOut']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  auth_me: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AuthMeOut']
         }
       }
       /** @description Internal Server Error */
@@ -9297,6 +9785,176 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['PageSetupOut']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  get_book_pages: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        book_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BookPages']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  save_book_pages: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        book_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BookPages']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BookPages']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  generated_page_text: {
+    parameters: {
+      query?: {
+        tier?: string | null
+      }
+      header?: never
+      path: {
+        book_id: string
+        page_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GeneratedTextOut']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  preview_book_page: {
+    parameters: {
+      query?: {
+        tier?: string | null
+      }
+      header?: never
+      path: {
+        book_id: string
+        page_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PagePreviewOut']
         }
       }
       /** @description Validation Error */

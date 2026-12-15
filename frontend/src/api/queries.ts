@@ -32,6 +32,21 @@ export function useHealth() {
   })
 }
 
+export function useAuthMe() {
+  return useQuery({
+    queryKey: qk.authMe,
+    queryFn: async () => {
+      const { data, response } = await api.GET('/api/auth/me')
+      if (!response.ok || !data || typeof data.sso_enabled !== 'boolean') {
+        return { sso_enabled: false, configured: false, authenticated: true, user: null }
+      }
+      return data
+    },
+    staleTime: 60_000,
+    retry: false,
+  })
+}
+
 export function useSeriesList() {
   return useQuery({ queryKey: qk.seriesList, queryFn: () => unwrap(api.GET('/api/series')) })
 }

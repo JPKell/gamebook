@@ -29,6 +29,8 @@ class Book(IdMixin, TimestampMixin, Base):
     #: Print section numbering: the shuffle seed and the stable ``section key → number`` map.
     print_seed: Mapped[int] = mapped_column(Integer, default=1)
     print_numbers: Mapped[dict[str, int]] = mapped_column(JSON, default=dict)
+    #: Front-matter pages and their text (``core.matter.BookPages``); empty: the defaults.
+    pages: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     start_node_id: Mapped[str | None] = mapped_column(
         ForeignKey("node.id", ondelete="SET NULL", use_alter=True)
     )

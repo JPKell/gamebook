@@ -394,6 +394,8 @@ export const DEFAULT_SETUP: PageSetup = {
   title_page: {},
   sections: {},
   imposition: {},
+  contents: {},
+  lists: {},
   text_width: 117.4,
   text_height: 188.6,
   roles: [],

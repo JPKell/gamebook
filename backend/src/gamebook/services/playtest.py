@@ -57,7 +57,9 @@ def _check_playable(book: BookSnapshot, tier: str) -> None:
 
 
 def _job(session: Session, kind: str, label: str, total: int, payload: dict[str, Any]) -> Job:
-    job = Job(kind=kind, label=label, total=total, payload=payload)
+    from gamebook.services.auth_context import current_user_id
+
+    job = Job(owner_id=current_user_id(), kind=kind, label=label, total=total, payload=payload)
     session.add(job)
     session.flush()
     return job

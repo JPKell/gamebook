@@ -48,9 +48,16 @@ DEFAULT_TITLES = {
     "glossary": "Glossary",
     "maps": "Maps",
     "custom": "Notes",
+    "contents": "Contents",
 }
+#: List-style titles (names and descriptions only).
+LIST_TITLES = {"bestiary": "Enemies", "items": "Items", "personae": "Characters"}
 #: Kinds the codex unlocks entry by entry as the reader meets them.
 UNLOCKED_BY_PLAY = frozenset({"bestiary", "items"})
+#: Kinds that print as a name-and-description list with ``style="list"``.
+LISTABLE = frozenset(LIST_TITLES)
+#: Kinds left out of the player's codex: for the printed page only.
+PRINT_ONLY = frozenset({"sheet", "contents"})
 
 # ── CRUD ──────────────────────────────────────────────────────────────────
 
@@ -79,7 +86,12 @@ def create(session: Session, book_id: str, data: AppendixIn) -> Appendix:
     a = Appendix(
         book_id=book_id,
         kind=data.kind,
-        title=data.title or DEFAULT_TITLES[data.kind],
+        title=data.title
+        or (
+            LIST_TITLES[data.kind]
+            if data.options.style == "list" and data.kind in LISTABLE
+            else DEFAULT_TITLES[data.kind]
+        ),
         position=position,
         enabled=True,
         options=data.options.model_dump(),
@@ -590,10 +602,15 @@ def _maps(c: _Ctx) -> dict[str, Any]:
 
 
 def _resolver(c: _Ctx) -> Callable[[str | None, str], str | None]:
+    return resolver(c.session, c.book)
+
+
+def resolver(session: Session, book: Book) -> Callable[[str | None, str], str | None]:
+    """``[[mention]]`` → the character's or lore entry's name, for author Markdown."""
     names: dict[tuple[str, str], str] = {}
     for kind, model in (("character", Character), ("lore", LoreEntry)):
-        for key, name in c.session.execute(
-            select(model.key, model.name).where(model.series_id == c.book.series_id)
+        for key, name in session.execute(
+            select(model.key, model.name).where(model.series_id == book.series_id)
         ):
             names[(kind, key)] = name
 
@@ -609,6 +626,35 @@ def _custom(c: _Ctx) -> dict[str, Any]:
     return {"body": render.markdown(c.opts.body, _resolver(c))}
 
 
+def _contents(c: _Ctx) -> dict[str, Any]:
+    # The printed book's own entries (its pages, acts and back matter); local import:
+    # printing renders appendices.
+    from gamebook.services import printing
+
+    try:
+        entries = printing.contents_entries(c.session, c.book.id, c.tier.key if c.tier else None)
+    except InvalidError as e:
+        return {"entries": [], "empty": e.message}
+    return {"entries": entries}
+
+
+def _as_list(kind: str, data: dict[str, Any]) -> dict[str, Any]:
+    """A full appendix's entries as names and descriptions."""
+    tag = {"items": "category", "personae": "role"}.get(kind)
+    return {
+        **data,
+        "kind": kind,
+        "entries": [
+            {
+                "name": e["name"],
+                "tag": e.get(tag, "") if tag else "",
+                "description": e.get("description", ""),
+            }
+            for e in data["entries"]
+        ],
+    }
+
+
 _BUILDERS: dict[str, Callable[[_Ctx], dict[str, Any]]] = {
     "bestiary": _bestiary,
     "sheet": _sheet,
@@ -618,6 +664,7 @@ _BUILDERS: dict[str, Callable[[_Ctx], dict[str, Any]]] = {
     "glossary": _glossary,
     "maps": _maps,
     "custom": _custom,
+    "contents": _contents,
 }
 
 
@@ -635,8 +682,12 @@ def render_kind(
     snap: BookSnapshot,
     codex: CodexIn | None = None,
     asset_url: Callable[[str], str] = default_asset_url,
+    limit: int | None = None,
 ) -> str:
-    """One appendix of any kind as an HTML fragment (also used by print's front matter)."""
+    """One appendix of any kind as an HTML fragment (also used by print's front matter).
+
+    ``limit``: at most this many entries (a layout sample).
+    """
     opts = options
     if codex is not None:
         # The reader's tier for every page; what they've met decides the bestiary and
@@ -649,7 +700,15 @@ def render_kind(
     tier, tiers = _tier(snap, opts.tier)
     nodes = _scope(snap, tier.key if tier else None, opts.spoilers)
     ctx = _Ctx(session, book, snap, tier, tiers, opts, nodes, asset_url, codex)
-    return render.fragment(kind, title, _BUILDERS[kind](ctx), codex=codex is not None)
+    data = _BUILDERS[kind](ctx)
+    if limit is not None and isinstance(data.get("entries"), list):
+        data["entries"] = data["entries"][:limit]
+    template = kind
+    if opts.style == "list" and kind in LISTABLE:
+        data, template = _as_list(kind, data), "list"
+    if kind == "contents":
+        data["link"] = lambda anchor: f"#{anchor}"
+    return render.fragment(template, title, data, codex=codex is not None)
 
 
 def render_appendix(
@@ -684,7 +743,7 @@ def codex(session: Session, book_id: str, data: CodexIn) -> list[tuple[str, str,
         raise InvalidError(f"Unknown tier {data.tier!r}", field="tier")
     out = []
     for a in list_appendices(session, book_id):
-        if not a.enabled or a.kind == "sheet":
+        if not a.enabled or a.kind in PRINT_ONLY:
             continue
         title, fragment = render_appendix(session, a.id, codex=data, snap=snap)
         out.append((a.id, title, render.document(title, fragment)))
