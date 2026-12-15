@@ -1,82 +1,53 @@
 # Gamebook Studio
 
-A local authoring studio for choose-your-own-adventure RPG gamebooks: series →
-books → acts → nodes, layered Basic/Medium/Advanced rules, enemies and items,
-lore, LLM-assisted prose, bot and LLM playtesting, and print/EPUB/digital output.
+Gamebook Studio is an authoring, simulation and publishing studio for choose-your-own-adventure RPG
+gamebooks. Write branching stories with a visual graph and rules language, playtest with bots or
+LLMs through Turnstile, and export print PDFs, EPUBs and an offline web player.
 
-- **Spec:** [`docs/SPEC.md`](docs/SPEC.md) · **Plan:** [`docs/PLAN.md`](docs/PLAN.md)
-- **Decisions:** [`docs/adr/`](docs/adr) · **Phase handoffs:** [`docs/handoffs/`](docs/handoffs)
+![Gamebook Studio](docs/screenshot.png)
 
-## Requirements
+## Run it locally
 
-- Python ≥ 3.12 with [uv](https://docs.astral.sh/uv/)
-- Node ≥ 20.19 (24 LTS recommended)
+Needs Python 3.13 with uv, Node 24, WeasyPrint system libraries (`pango`, `cairo`, `gdk-pixbuf`),
+and access to PostgreSQL 18 (or Docker for the throwaway test DB).
 
-## Quick start
-
-```bash
-make install     # uv sync + npm ci
-make dev         # API on :8789 (auto-reload) + UI on http://localhost:5173
+```sh
+cp .env.example .env               # put secret files in ./secrets (mode 600)
+uv sync
+cd web && NODE_AUTH_TOKEN="$(gh auth token)" npm ci && cd ..
+uv run app migrate
+make dev                            # backend on :8080, web on http://localhost:5173
 ```
 
-The database is created and migrated automatically in `backend/data/gamebook.db`
-on first start. Copy `backend/config.example.yaml` to `backend/config.yaml` to change
-settings, or use `GAMEBOOK_*` environment variables.
+`NODE_AUTH_TOKEN` (a GitHub token with `read:packages`) must be set to install `@jpkell/*`.
 
-`make serve` builds the UI and serves everything from the API on http://localhost:8788.
+## Configure it
 
-### Demo book
+Every variable is listed in [.env.example](.env.example) and explained in
+`suite-standards/docs/config.md`. Secrets are files (`*_FILE`), never plain variables.
 
-[`examples/the-drowned-crown/`](examples/the-drowned-crown) is a complete 100-node gamebook
-(three acts, six endings, shops, fights, tests, rolls, codewords and text variants). Load it with:
+## Deploy it
 
-```bash
-cd backend && uv run gamebook import ../examples/the-drowned-crown
+```sh
+make deploy      # conformance, tests, backup, migrate, start, wait for /health/ready
+make rollback    # previous image; restore a backup if a migration ran
 ```
 
-### Running as a service
+## Backups and restore
 
-`deploy/gamebook.service` is a systemd user unit serving the built app on
-**:8788** (all interfaces). `make install-service` installs it; `make deploy`
-rebuilds the UI and restarts it. It runs whatever is checked out, and shares
-`backend/data/` with `make dev` (which uses :8789 so both can run).
+The host's nightly `suite-backup` job runs `app backup`. To restore:
+`docker compose run --rm --no-deps app app restore /backup/<stamp>`. See [SECURITY.md](SECURITY.md)
+for what is not backed up.
 
-## Development
+## Docs
 
-| Command | What it does |
-|---|---|
-| `make check` | Everything CI runs: lint, typecheck, tests, e2e |
-| `make test` | pytest + vitest |
-| `make e2e` | Playwright against the built UI + real API |
-| `make gen-api` | Regenerate TS types after changing API schemas |
-| `make format` | ruff + prettier |
+- [AGENTS.md](AGENTS.md): rules for agents and people working here
+- [SECURITY.md](SECURITY.md): sensitivity, threats, exposure, secrets
+- [docs/contracts.md](docs/contracts.md): events and shared objects
+- [docs/api/openapi.json](docs/api/openapi.json): the OpenAPI schema
+- [docs/adr/](docs/adr/): architecture decision records
+- [docs/SPEC.md](docs/SPEC.md): product specification
 
-Optional git hooks: `cd backend && uv run pre-commit install`.
+## Owner
 
-### Layout
-
-```
-backend/src/gamebook/
-  core/      pure, deterministic domain logic (rules language, engine, analysis)
-  db/        SQLAlchemy models, repositories, in-package Alembic migrations
-  api/       FastAPI app + thin routers
-  services/  use-cases;  llm/  export/  jobs/  (later phases)
-frontend/src/
-  app/       shell, routing, command palette
-  features/  one folder per section
-  api/       generated OpenAPI client
-```
-
-`gamebook --help` lists backend CLI commands:
-
-| Command | |
-|---|---|
-| `gamebook serve [--reload] [--port N]` | Run the API (default :8788) |
-| `gamebook export <series-key> <dir>` | Write a series as a git-friendly YAML/Markdown tree |
-| `gamebook import <dir> [--replace]` | Load a series from such a tree |
-| `gamebook db upgrade/downgrade/revision` | Migrations (applied automatically on start) |
-| `gamebook openapi -o file` | Dump the OpenAPI schema |
-
-The API is browsable at http://localhost:8788/docs.
-
-The v1 prototype is preserved at the `v1-prototype` git tag.
+Jordan Kell

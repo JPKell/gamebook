@@ -1,0 +1,10 @@
+standards = "0.1.7"
+checked = "2026-12-14"
+
+[packages]
+tokens = "0.1.1"
+ui = "0.1.1"
+icons = "0.3.0"
+auth-client = "0.1.2"
+schemas = "0.1.0"
+backend-common = "0.1.4"

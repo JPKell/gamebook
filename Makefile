@@ -1,61 +1,54 @@
-# Gamebook Studio — developer commands. Run `make help`.
-.DEFAULT_GOAL := help
-SHELL := /bin/bash
+# Suite app commands (docs/docker.md). `make help` lists them.
+SHELL := bash
+APP := gamebook
+VERSION := $(shell python3 -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+SHA := $(shell git rev-parse --short HEAD)
+export APP_VERSION := $(VERSION)-$(SHA)
 
-BACKEND := backend
-FRONTEND := frontend
+.PHONY: help dev test lint ci check build deploy rollback backup openapi
+help:
+	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk -F':.*?## ' '{printf "  %-10s %s\n", $$1, $$2}'
 
-.PHONY: help install dev serve deploy gen-api lint format typecheck test e2e check build clean
+dev: ## run backend (:8080) and Vite (:5173) locally
+	uv run uvicorn app.main:app --reload --port 8080 & cd web && npm run dev
 
-help: ## Show this help
-	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+test: ## backend and frontend tests (starts a throwaway Postgres)
+	url=$$(APP=$(APP) ./scripts/test-db.sh) && TEST_DATABASE_URL=$$url uv run pytest -q
+	cd web && npm test --if-present
 
-install: ## Install backend + frontend dependencies
-	cd $(BACKEND) && uv sync
-	cd $(FRONTEND) && npm ci
+lint: ## ruff, tsc, oxlint
+	uv run ruff check . && uv run ruff format --check .
+	cd web && npm run lint && npm run typecheck
 
-DEV_API_PORT := 8789
+openapi: ## regenerate docs/api/openapi.json and typed frontend schema
+	uv run app openapi
+	cd web && npx openapi-typescript ../docs/api/openapi.json --default-non-nullable false -o src/api/schema.d.ts
 
-dev: ## Run API (reload, :8789) and Vite (:5173) together; leaves :8788 to Docker
-	@trap 'kill 0' EXIT; \
-	(cd $(BACKEND) && uv run gamebook serve --reload --port $(DEV_API_PORT)) & \
-	(cd $(FRONTEND) && GAMEBOOK_API=http://127.0.0.1:$(DEV_API_PORT) npm run dev) & \
-	wait
+ci: ## the CI test, audit and conformance steps, locally: run before every push (CI-002)
+	uv sync --frozen
+	uv run ruff check . && uv run ruff format --check .
+	url=$$(APP=$(APP) ./scripts/test-db.sh) && TEST_DATABASE_URL=$$url uv run pytest -q
+	cd web && npm ci --no-audit --no-fund && npm run build && npm test --if-present
+	uv run app openapi && git diff --exit-code docs/api/openapi.json
+	uvx pip-audit --strict --disable-pip --no-deps -r <(uv export --frozen --no-dev --no-emit-project --no-emit-package suite-backend-common --no-emit-package suite-auth --no-emit-package suite-schemas)
+	cd web && npm audit --omit=dev --audit-level=high
+	$(MAKE) check
 
-serve: build ## Production-style in the foreground: API serves the built UI on :8788
-	cd $(BACKEND) && GAMEBOOK_FRONTEND_DIST=../$(FRONTEND)/dist uv run gamebook serve
+check: ## suite conformance (fails the deploy on any error)
+	uvx --from "git+https://github.com/JPKell/galaxy-standards@conformance-v0.1.7#subdirectory=tools/conformance" suite-conformance .
 
-deploy: ## Rebuild and restart the Docker container on :8788
-	docker compose up -d --build
-	@sleep 3; curl -sf http://127.0.0.1:8788/api/health && echo
+build: ## build the image, tagged with version and git sha
+	docker compose build app
 
-gen-api: ## Regenerate the TypeScript API types from the backend OpenAPI schema
-	cd $(FRONTEND) && npm run gen:api
+deploy: check test build ## conformance, tests, backup, migrate, start, wait for ready
+	-docker tag $(APP):current $(APP):previous
+	docker compose run --rm --no-deps app app backup /backup
+	docker compose up -d
+	./scripts/wait-ready.sh
+	docker tag $(APP):$(APP_VERSION) $(APP):current
 
-lint: ## Lint + format check everything
-	cd $(BACKEND) && uv run ruff check . && uv run ruff format --check .
-	cd $(FRONTEND) && npm run lint && npm run format:check
+rollback: ## go back to the previous image (the database is not rolled back; restore a backup if a migration ran)
+	APP_VERSION=previous docker compose up -d --no-deps app
 
-format: ## Auto-format everything
-	cd $(BACKEND) && uv run ruff check --fix . && uv run ruff format .
-	cd $(FRONTEND) && npm run format
-
-typecheck: ## mypy + tsc
-	cd $(BACKEND) && uv run mypy
-	cd $(FRONTEND) && npm run typecheck
-
-test: ## Unit/integration tests (pytest + vitest)
-	cd $(BACKEND) && uv run pytest
-	cd $(FRONTEND) && npm test
-
-e2e: ## Playwright end-to-end tests (builds the UI, starts the API)
-	cd $(FRONTEND) && npm run e2e
-
-check: lint typecheck test e2e ## Everything CI runs
-
-build: ## Build the frontend
-	cd $(FRONTEND) && npm run build
-
-clean: ## Remove build outputs and caches
-	rm -rf $(FRONTEND)/dist $(FRONTEND)/dist-player $(FRONTEND)/.e2e-data $(FRONTEND)/test-results $(FRONTEND)/playwright-report
-	find $(BACKEND) -name __pycache__ -type d -prune -exec rm -rf {} +
+backup: ## one-off backup into /srv/suite/$(APP)/backup
+	docker compose run --rm --no-deps app app backup /backup

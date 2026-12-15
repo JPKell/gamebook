@@ -1,0 +1,128 @@
+@import 'tailwindcss';
+@import '@jpkell/tokens/fonts.css';
+@import '@jpkell/tokens/tokens.css';
+@import '@jpkell/tokens/tailwind.css';
+@import '@jpkell/tokens/apps/gamebook.css';
+@import '@jpkell/ui/ui.css';
+
+@custom-variant dark (&:where(.dark, .dark *, [data-mode='dark'], [data-mode='dark'] *));
+
+/* Alias Gamebook Studio semantic names to @jpkell/tokens variables (no raw colours, sizes or fonts: UI-001). */
+:root {
+  --surface-2: var(--surface-sunken);
+  --muted: var(--text-muted);
+  --accent: var(--highlight);
+  --accent-fg: var(--highlight-fg);
+  --ring: var(--focus);
+  --series-1: var(--highlight);
+  --series-2: var(--warning);
+  --series-3: var(--success);
+  --chart-grid: var(--border);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-success: var(--success);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-bg font-sans text-sm text-text antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+}
+
+/* Studio layout helpers (keeps JSX free of Tailwind arbitrary bracket syntax: UI-001). */
+.gb-shell {
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto 1fr auto;
+}
+.gb-dialog {
+  max-height: 85vh;
+  width: min(520px, calc(100vw - 2rem));
+}
+.gb-dialog-md {
+  width: min(640px, calc(100vw - 2rem));
+}
+.gb-dialog-lg {
+  width: min(680px, calc(100vw - 2rem));
+}
+.gb-dialog-xl {
+  width: min(760px, calc(100vw - 2rem));
+}
+.gb-preview-frame {
+  min-height: 60vh;
+}
+.gb-preview-frame-tall {
+  min-height: 70vh;
+}
+.gb-review-scroll {
+  max-height: 60vh;
+}
+.gb-grid-master {
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+}
+.gb-grid-writing {
+  grid-template-columns: 280px minmax(0, 1fr);
+}
+.gb-grid-bar {
+  grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) auto;
+}
+.gb-grid-story {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.gb-inspector-pane {
+  width: min(420px, 40vw);
+}
+.gb-grid-2-auto {
+  grid-template-columns: 1fr 1fr auto;
+}
+.gb-grid-label-input {
+  grid-template-columns: 160px minmax(0, 1fr);
+}
+.gb-grid-1-auto {
+  grid-template-columns: 1fr auto;
+}
+.gb-grid-book-title {
+  grid-template-columns: 1fr 6rem;
+}
+.gb-cmd-item[data-selected='true'] {
+  background: var(--highlight-soft);
+}
+.gb-menu-item[data-disabled] {
+  pointer-events: none;
+  opacity: 0.5;
+}
+.gb-menu-item[data-highlighted] {
+  background: var(--surface-2);
+}
+.gb-tab-trigger[data-state='active'] {
+  color: var(--accent);
+}
+.gb-tab-trigger[data-state='active']::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0.25rem;
+  bottom: -1px;
+  height: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+}

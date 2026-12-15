@@ -1,0 +1,82 @@
+# docs/docker.md. Gamebook: port 42005 → network 10.89.5.0/24, gateway 10.89.5.1 (docs/ports.md).
+name: gamebook
+
+x-hardening: &hardening
+  read_only: true
+  tmpfs: ["/tmp"]
+  cap_drop: ["ALL"]
+  security_opt: ["no-new-privileges:true"]
+  user: "10001:10001"
+  init: true
+  pids_limit: 256
+  logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+
+# Internal services listen on the host-only address 10.88.0.1 (ops/host/setup.sh).
+x-hosts: &hosts
+  - postgres.suite.internal:10.88.0.1
+  - nats.suite.internal:10.88.0.1
+
+x-env: &env
+  APP_NAME: gamebook
+  PUBLIC_URL: https://gamebook.jpk.sh
+  ENV: prod
+  LOG_LEVEL: info
+  DATA_DIR: /data
+  XDG_CACHE_HOME: /tmp/cache
+  GAMEBOOK_SIM_PROCESSES: "2"
+  OIDC_ISSUER: https://auth.jpk.sh
+  OIDC_CLIENT_ID: owg_vsSnnwcklDFxdkP7USd0qg
+  OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc_client_secret
+  OIDC_SCOPES: openid profile email groups owg-models
+  SESSION_SECRET_FILE: /run/secrets/session_secret
+  SUITE_API_URL: http://10.77.10.42:8442   # Turnstile has no TLS yet (known gap)
+  SUITE_EVENTS_URL: tls://nats.suite.internal:4222
+  SUITE_EVENTS_CREDS_FILE: /run/secrets/nats_creds
+  SUITE_CA_FILE: /run/secrets/suite_ca
+
+services:
+  migrate:
+    <<: *hardening
+    image: gamebook:${APP_VERSION:-current}   # `make deploy` tags the image it ships as current; the nightly backup uses it
+    command: ["app", "migrate"]
+    restart: "no"
+    environment:
+      <<: *env
+      DATABASE_URL_FILE: /run/secrets/database_url_migrate
+    secrets: [database_url_migrate, suite_ca, session_secret]
+    extra_hosts: *hosts
+    networks: [app]
+
+  app:
+    <<: *hardening
+    image: gamebook:${APP_VERSION:-current}   # `make deploy` tags the image it ships as current; the nightly backup uses it
+    build: {context: ., args: {APP_VERSION: "${APP_VERSION:-dev}"}, secrets: [npm_token, github_token]}
+    restart: unless-stopped
+    depends_on: {migrate: {condition: service_completed_successfully}}
+    ports: ["127.0.0.1:${HOST_PORT:-42005}:8080"]   # loopback only; nginx publishes it
+    mem_limit: 2g
+    environment:
+      <<: *env
+      DATABASE_URL_FILE: /run/secrets/database_url
+      FORWARDED_ALLOW_IPS: 10.89.5.1   # the network gateway nginx connects through
+    secrets: [database_url, oidc_client_secret, session_secret, nats_creds, suite_ca]
+    volumes:
+      - /srv/suite/gamebook/data:/data
+      - /srv/suite/gamebook/backup:/backup
+      - /srv/suite/gamebook/certs:/run/certs:ro   # step-ca client certificate, renewed on the host
+    extra_hosts: *hosts
+    networks: [app]
+
+networks:
+  app:
+    ipam: {config: [{subnet: 10.89.5.0/24, gateway: 10.89.5.1}]}
+
+secrets:
+  database_url: {file: /srv/suite/secrets/gamebook/database_url}
+  database_url_migrate: {file: /srv/suite/secrets/gamebook/database_url_migrate}
+  oidc_client_secret: {file: /srv/suite/secrets/gamebook/oidc_client_secret}
+  session_secret: {file: /srv/suite/secrets/gamebook/session_secret}
+  nats_creds: {file: /srv/suite/secrets/gamebook/nats_creds}
+  suite_ca: {file: /srv/suite/secrets/suite_ca.crt}
+  npm_token: {environment: NODE_AUTH_TOKEN}
+  github_token: {environment: GITHUB_TOKEN}

@@ -1,0 +1,99 @@
+[project]
+name = "gamebook"
+version = "2.0.0"
+description = "Gamebook Studio — authoring, simulation and publishing tool for gamebooks"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "suite-backend-common",
+  "suite-auth",
+  "suite-schemas",
+  "uvicorn[standard]>=0.38,<1",
+  "alembic>=1.17,<2",
+  "asyncpg>=0.30,<1",
+  "pyyaml>=6.0.2",
+  "httpx>=0.28",
+  "jinja2>=3.1",
+  "pillow>=11",
+  "weasyprint>=63",
+  "pypdf>=5",
+  "fonttools>=4.50",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=9",
+  "pytest-asyncio>=1.3",
+  "pytest-cov>=6.0",
+  "hypothesis>=6.120",
+  "ruff>=0.14",
+  "mypy>=1.19",
+  "types-pyyaml>=6.0",
+  "httpx2",
+]
+
+# Shared code is installed, never copied: pinned git tags of suite-standards.
+[tool.uv.sources]
+suite-backend-common = { git = "https://github.com/JPKell/galaxy-standards", tag = "backend-common-v0.1.4", subdirectory = "packages/backend-common/python" }
+suite-auth = { git = "https://github.com/JPKell/galaxy-standards", tag = "auth-v0.1.2", subdirectory = "packages/auth-client/python" }
+suite-schemas = { git = "https://github.com/JPKell/galaxy-standards", tag = "schemas-v0.1.0", subdirectory = "packages/schemas/python" }
+
+[project.scripts]
+app = "app.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app", "gamebook"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers -p no:logging"
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+src = ["."]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "BLE", "SIM"]
+ignore = ["B008", "E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106", "S108", "S311", "S314", "BLE001"]
+"gamebook/core/*" = ["S101"]
+"gamebook/core/sim/*" = ["S101", "S311"]
+"gamebook/core/engine/*" = ["S101", "S311"]
+"gamebook/core/printbook/*" = ["S101", "S311"]
+"gamebook/services/*" = ["S101"]
+"gamebook/services/printing.py" = ["S101", "S704"]
+"gamebook/render/*" = ["S701", "S704"]
+
+[tool.mypy]
+python_version = "3.13"
+files = ["app", "gamebook"]
+plugins = ["pydantic.mypy"]
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+check_untyped_defs = true
+no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+module = "gamebook.core.*"
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["weasyprint", "tinyhtml5", "pydyf", "fontTools.*", "suite_common.*", "suite_auth.*", "suite_schemas.*"]
+ignore_missing_imports = true
+
+[tool.uv]
+# suite-auth's own path link to backend-common resolves to auth's tag; this pins the one copy
+# everyone uses. Keep it on the same backend-common tag as the dependency above.
+override-dependencies = [
+  "suite-backend-common @ git+https://github.com/JPKell/galaxy-standards@backend-common-v0.1.4#subdirectory=packages/backend-common/python",
+]
