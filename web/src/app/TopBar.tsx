@@ -1,6 +1,6 @@
 import { useSession } from '@jpkell/auth-client'
 import { Icon, type IconName } from '@jpkell/icons'
-import { AppSwitcher, UserMenu, useTheme } from '@jpkell/ui'
+import { UserMenu, useTheme } from '@jpkell/ui'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 
@@ -30,7 +30,6 @@ export function TopBar() {
 
   return (
     <header className="flex h-12 items-center gap-3 border-b border-border bg-surface px-3">
-      <AppSwitcher current="gamebook" />
       <Breadcrumb />
 
       <button
