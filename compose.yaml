@@ -15,6 +15,7 @@ x-hardening: &hardening
 x-hosts: &hosts
   - postgres.suite.internal:10.88.0.1
   - nats.suite.internal:10.88.0.1
+  - turnstile.suite.internal:10.88.0.1   # Turnstile TLS (galaxy-standards decision 43)
 
 x-env: &env
   APP_NAME: gamebook
@@ -29,7 +30,7 @@ x-env: &env
   OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc_client_secret
   OIDC_SCOPES: openid profile email groups owg-models
   SESSION_SECRET_FILE: /run/secrets/session_secret
-  SUITE_API_URL: http://10.77.10.42:8442   # Turnstile has no TLS yet (known gap)
+  SUITE_API_URL: https://turnstile.suite.internal:8442
   SUITE_EVENTS_URL: tls://nats.suite.internal:4222
   SUITE_EVENTS_CREDS_FILE: /run/secrets/nats_creds
   SUITE_CA_FILE: /run/secrets/suite_ca
