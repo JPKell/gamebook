@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
-from typing import Annotated
+import threading
+from collections.abc import AsyncIterator, Callable, Coroutine
+from typing import Annotated, Any
 
 from fastapi import Depends, Request
+from sqlalchemy.exc import MissingGreenlet
+from sqlalchemy.util import await_only
 from suite_auth import AdminUser, CurrentUser, SuiteAuth, SuiteUser
 from suite_auth.sessions import SessionRow
 
@@ -15,6 +18,34 @@ from gamebook.db.session import Database
 from gamebook.services.assets import Store
 from gamebook.services.auth_context import AuthContext, auth_scope
 from gamebook.services.demo import seed_demo_for_user
+
+
+def blocking_resolver(
+    fetch: Callable[[], Coroutine[Any, Any, str | None]],
+    loop: asyncio.AbstractEventLoop,
+    fallback: str | None,
+) -> Callable[[], str | None]:
+    """A synchronous token lookup that works wherever service code runs.
+
+    On the event loop's own thread (inside ``Database.run``) blocking on the loop would deadlock,
+    so the coroutine is awaited through SQLAlchemy's greenlet. From a worker thread it is handed
+    to the loop. With no running loop it runs on its own.
+    """
+    loop_thread = threading.get_ident()
+
+    def resolve() -> str | None:
+        if threading.get_ident() == loop_thread:
+            coro = fetch()
+            try:
+                return await_only(coro)
+            except MissingGreenlet:
+                coro.close()
+                return fallback
+        if loop.is_running():
+            return asyncio.run_coroutine_threadsafe(fetch(), loop).result(timeout=15)
+        return asyncio.run(fetch())
+
+    return resolve
 
 
 def get_database(request: Request) -> Database:
@@ -61,17 +92,17 @@ async def require_auth_context(
         if bearer_token is not None
         else (suite_session.tokens.access_token if suite_session is not None else None)
     )
-    loop = asyncio.get_running_loop()
+    if bearer_token is not None or session_id_hash is None or suite_auth is None:
+        fixed = bearer_token if bearer_token is not None else initial_token
 
-    def resolve_token() -> str | None:
-        if bearer_token is not None:
-            return bearer_token
-        if session_id_hash is None or suite_auth is None:
-            return initial_token
-        coro = _fresh_session_token(suite_auth, session_id_hash)
-        if loop.is_running():
-            return asyncio.run_coroutine_threadsafe(coro, loop).result(timeout=15)
-        return asyncio.run(coro)
+        def resolve_token() -> str | None:
+            return fixed
+
+    else:
+        auth, id_hash = suite_auth, session_id_hash
+        resolve_token = blocking_resolver(
+            lambda: _fresh_session_token(auth, id_hash), asyncio.get_running_loop(), initial_token
+        )
 
     ctx = AuthContext(
         owner_sub=user.sub,
