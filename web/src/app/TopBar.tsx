@@ -20,7 +20,13 @@ const THEME_CYCLE: Record<ThemePref, { next: ThemePref; icon: IconName; label: s
   dark: { next: 'system', icon: 'moon', label: 'Dark theme' },
 }
 
-export function TopBar() {
+export function TopBar({
+  navCollapsed = false,
+  onToggleNav,
+}: {
+  navCollapsed?: boolean
+  onToggleNav?: () => void
+}) {
   const { mode, set: setThemeChoice } = useTheme()
   const { tier, setTier, setPaletteOpen } = useUiStore()
   const themeInfo = THEME_CYCLE[mode]
@@ -30,6 +36,18 @@ export function TopBar() {
 
   return (
     <header className="flex h-12 items-center gap-3 border-b border-border bg-surface px-3">
+      {onToggleNav && (
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onToggleNav}
+          aria-expanded={!navCollapsed}
+          aria-label={navCollapsed ? 'Expand navigation' : 'Collapse navigation'}
+          title={navCollapsed ? 'Expand navigation' : 'Collapse navigation'}
+        >
+          <Icon name={navCollapsed ? 'sidebar-open' : 'sidebar-close'} size={16} />
+        </Button>
+      )}
       <Breadcrumb />
 
       <button

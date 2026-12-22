@@ -55,6 +55,9 @@
   grid-template-columns: auto 1fr;
   grid-template-rows: auto 1fr auto;
 }
+.gb-shell-collapsed {
+  grid-template-columns: 1fr;
+}
 .gb-dialog {
   max-height: 85vh;
   width: min(520px, calc(100vw - 2rem));

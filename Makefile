@@ -35,7 +35,7 @@ ci: ## the CI test, audit and conformance steps, locally: run before every push 
 	$(MAKE) check
 
 check: ## suite conformance (fails the deploy on any error)
-	uvx --from "git+https://github.com/JPKell/galaxy-standards@conformance-v0.1.7#subdirectory=tools/conformance" suite-conformance .
+	uvx --from "git+https://github.com/JPKell/galaxy-standards@conformance-v0.1.10#subdirectory=tools/conformance" suite-conformance .
 
 build: ## build the image, tagged with version and git sha
 	docker compose build app

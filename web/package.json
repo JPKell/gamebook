@@ -28,7 +28,7 @@
     "@jpkell/icons": "0.3.0",
     "@jpkell/schemas": "0.1.0",
     "@jpkell/tokens": "0.1.1",
-    "@jpkell/ui": "0.1.1",
+    "@jpkell/ui": "0.1.3",
     "@lezer/highlight": "^1.2.5",
     "@tanstack/react-query": "^5.104.4",
     "@xyflow/react": "^12.12.0",

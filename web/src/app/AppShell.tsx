@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Outlet } from 'react-router'
 
 import { useRegisterToastSink } from '@/lib/toast'
@@ -11,17 +12,18 @@ import { useApplyTheme } from './useTheme'
 export function AppShell() {
   useApplyTheme()
   useRegisterToastSink()
+  const [navCollapsed, setNavCollapsed] = useState(false)
 
   return (
-    <div className="gb-shell grid h-dvh">
+    <div className={navCollapsed ? 'gb-shell gb-shell-collapsed grid h-dvh' : 'gb-shell grid h-dvh'}>
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-surface focus:px-3 focus:py-2"
       >
         Skip to content
       </a>
-      <NavRail />
-      <TopBar />
+      {!navCollapsed && <NavRail />}
+      <TopBar navCollapsed={navCollapsed} onToggleNav={() => setNavCollapsed((v) => !v)} />
       <main id="main" tabIndex={-1} className="min-h-0 overflow-auto outline-none">
         <Outlet />
       </main>
