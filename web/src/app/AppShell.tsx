@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Outlet } from 'react-router'
 
 import { useRegisterToastSink } from '@/lib/toast'
@@ -9,10 +9,26 @@ import { StatusBar } from './StatusBar'
 import { TopBar } from './TopBar'
 import { useApplyTheme } from './useTheme'
 
+const NAV_COLLAPSE_STORAGE_KEY = 'suite-nav-collapsed:gamebook'
+
 export function AppShell() {
   useApplyTheme()
   useRegisterToastSink()
-  const [navCollapsed, setNavCollapsed] = useState(false)
+  const [navCollapsed, setNavCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(NAV_COLLAPSE_STORAGE_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(NAV_COLLAPSE_STORAGE_KEY, navCollapsed ? '1' : '0')
+    } catch {
+      // Storage unavailable (private mode / quota).
+    }
+  }, [navCollapsed])
 
   return (
     <div className={navCollapsed ? 'gb-shell gb-shell-collapsed grid h-dvh' : 'gb-shell grid h-dvh'}>
