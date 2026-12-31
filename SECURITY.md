@@ -61,4 +61,8 @@ None. All model calls use the signed-in person's `owg-models` access token throu
 
 ## Accepted scan findings
 
-None.
+Remove a row, and its `--ignore-vuln` in the Makefile and CI workflow, once a fixed release is out.
+
+| Finding | Package | What it is | Why it does not apply | Expires |
+|---|---|---|---|---|
+| CVE-2026-137940 | `pillow` 13.0.0, no fixed release yet | divide-by-minus-one crash in `PIL.ImageMath` | nothing here or in the libraries that use Pillow calls `ImageMath` | 2027-03-31 |

@@ -30,7 +30,7 @@ ci: ## the CI test, audit and conformance steps, locally: run before every push 
 	url=$$(APP=$(APP) ./scripts/test-db.sh) && TEST_DATABASE_URL=$$url uv run pytest -q
 	cd web && npm ci --no-audit --no-fund && npm run build && npm test --if-present
 	uv run app openapi && git diff --exit-code docs/api/openapi.json
-	uvx pip-audit --strict --disable-pip --no-deps -r <(uv export --frozen --no-dev --no-emit-project --no-emit-package suite-backend-common --no-emit-package suite-auth --no-emit-package suite-schemas)
+	uvx pip-audit --strict --ignore-vuln CVE-2026-137940 --disable-pip --no-deps -r <(uv export --frozen --no-dev --no-emit-project --no-emit-package suite-backend-common --no-emit-package suite-auth --no-emit-package suite-schemas)
 	cd web && npm audit --omit=dev --audit-level=high
 	$(MAKE) check
 

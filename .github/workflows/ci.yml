@@ -64,7 +64,7 @@ jobs:
       - name: Python dependency audit
         shell: bash
         run: |
-          uvx pip-audit --strict --disable-pip --no-deps -r <(uv export --frozen --no-dev --no-emit-project \
+          uvx pip-audit --strict --ignore-vuln CVE-2026-137940 --disable-pip --no-deps -r <(uv export --frozen --no-dev --no-emit-project \
             --no-emit-package suite-backend-common --no-emit-package suite-auth --no-emit-package suite-schemas)
       - run: npm audit --omit=dev --audit-level=high
         working-directory: web
