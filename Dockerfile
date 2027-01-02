@@ -30,7 +30,7 @@ FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefee
 ARG APP_VERSION=0.0.0
 LABEL org.opencontainers.image.source="https://github.com/JPKell/gamebook" \
       org.opencontainers.image.version="${APP_VERSION}" \
-      suite.standards="0.1.16"
+      suite.standards="0.1.17"
 # postgresql-client-18 is for `app backup` and `app restore` only. WeasyPrint/Pillow/fonts support
 # print PDF and EPUB builds. `upgrade` takes Debian's security fixes released after the pinned base.
 RUN apt-get update && apt-get upgrade -y \
@@ -58,6 +58,8 @@ RUN apt-get update && apt-get upgrade -y \
     && groupadd -g 10001 app && useradd -u 10001 -g app -M -s /usr/sbin/nologin app
 COPY --from=deps /opt/venv /opt/venv
 COPY alembic.ini /srv/alembic.ini
+# /health/ready reports the standards version from this file (HEALTH-005).
+COPY standards.lock /srv/standards.lock
 COPY prompts /srv/prompts
 COPY --from=web /web/dist /srv/web/dist
 COPY --from=web /web/dist-player /srv/web/dist-player
